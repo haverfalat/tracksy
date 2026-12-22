@@ -108,8 +108,6 @@ jobs:
           path: dist
           merge-multiple: true
       - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          password: ${{ secrets.PYPI_API_TOKEN }}
 
   node:
     name: npm (${{ matrix.os }} / ${{ matrix.target }})
