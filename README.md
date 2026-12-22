@@ -173,6 +173,9 @@ async fn main() -> Result<(), tracksy::Error> {
 ## Documentation
 
 - [CLI Reference](docs/cli.md) — flags, templates, progress output, config JSON
+- [JavaScript / Node.js Guide](docs/javascript.md) — complete JS/TS API reference & examples
+- [Python Guide](docs/python.md) — complete Python API reference & examples
+- [Rust Guide](docs/rust.md) — crate usage, modules, and complete `Tracksy` API reference
 - [Lyrics Providers & API](docs/lyrics.md) — speed-ranked no-auth backends, sync levels, TTML/LRC, embedding
 - [Downloaders](docs/downloaders.md) — `yt-dlp` and `lucida` setup, formats, fallback, routing
 - [Metadata Providers](docs/providers.md) — Deezer, iTunes, SoundCloud, YouTube Music, Spotify details
