@@ -1,0 +1,12 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "tracksy"
+version = "0.1.0"
+description = "Credential-free music catalog search and download"
+requires-python = ">=3.9"
+
+[tool.maturin]
+module-name = "tracksy"

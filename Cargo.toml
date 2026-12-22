@@ -1,0 +1,41 @@
+[package]
+name = "tracksy"
+version = "0.1.0"
+edition = "2024"
+description = "Credential-free music catalog search"
+
+[features]
+default = ["cli"]
+cli = ["dep:clap", "dep:indicatif", "dep:console", "tokio/macros", "tokio/rt-multi-thread", "tokio/signal"]
+
+[[bin]]
+name = "tracksy"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[dependencies]
+clap = { version = "4", features = ["derive"], optional = true }
+indicatif = { version = "0.18", optional = true }
+console = { version = "0.16", optional = true }
+unicode-normalization = "0.1"
+spotify-anon = { git = "https://github.com/rohambob212/spotify-anon", rev = "c3772b566964d747f2d8ebca8f241d314adba321", features = ["async"] }
+futures = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip", "brotli"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tempfile = "3"
+base64 = "0.22"
+
+tokio = { version = "1", features = ["sync", "time", "process", "fs", "io-util", "rt", "macros"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
+
+[workspace]
+members = ["bindings/node", "bindings/python"]
+resolver = "3"
+
+# Keep the native addon's symbol table aligned for the macOS loader.
+[profile.release.package.tracksy-node]
+strip = "none"

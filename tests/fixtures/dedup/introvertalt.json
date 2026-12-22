@@ -1,0 +1,107 @@
+[
+  {
+    "album": "introvertált dal",
+    "artists": [
+      "Azahriah"
+    ],
+    "artwork_url": "https://cdn-images.dzcdn.net/images/cover/c9bd010ad51bf5db7716dce7a71fbddc/1000x1000-000000-80-0-0.jpg",
+    "duration_ms": 169000,
+    "isrc": "HUAMV2100162",
+    "kind": "track",
+    "sources": [
+      {
+        "id": "2148124167",
+        "provider": "deezer",
+        "url": "https://www.deezer.com/track/2148124167"
+      },
+      {
+        "id": "2237363137",
+        "provider": "deezer",
+        "url": "https://www.deezer.com/track/2237363137"
+      },
+      {
+        "id": "2SoIhnJXdHp8oo0w9pktub",
+        "provider": "spotify",
+        "url": "https://open.spotify.com/track/2SoIhnJXdHp8oo0w9pktub"
+      }
+    ],
+    "title": "introvertált dal"
+  },
+  {
+    "album": "Puskás Aréna Live (2024)",
+    "artists": [
+      "Azahriah"
+    ],
+    "artwork_url": "https://cdn-images.dzcdn.net/images/cover/a013db74f788ff607a059e880137325a/1000x1000-000000-80-0-0.jpg",
+    "duration_ms": 214000,
+    "isrc": "HUAMV2100329",
+    "kind": "track",
+    "sources": [
+      {
+        "id": "3189628341",
+        "provider": "deezer",
+        "url": "https://www.deezer.com/track/3189628341"
+      }
+    ],
+    "title": "Introvertált dal (Live)"
+  },
+  {
+    "album": "Memento",
+    "artists": [
+      "Azahriah"
+    ],
+    "artwork_url": "https://i1.sndcdn.com/artworks-4fKztx8p8dGjhi0e-X6oNOg-large.jpg",
+    "duration_ms": 197244,
+    "isrc": null,
+    "kind": "track",
+    "sources": [
+      {
+        "id": "1503814009",
+        "provider": "soundcloud",
+        "url": "https://soundcloud.com/kokuszgeci/introvertalt-dal"
+      }
+    ],
+    "title": "Introvertált dal"
+  },
+  {
+    "album": "memento",
+    "artists": [
+      "Azahriah"
+    ],
+    "artwork_url": "https://yt3.googleusercontent.com/yl3fbJ362jzFnOTxVM9wPd0EfmSuyiM6zqbd5t56hPuqHiS30r3bhJtvaAE9BgBdJw3lT-us32Vto0m3=w120-h120-l90-rj",
+    "duration_ms": 170000,
+    "isrc": null,
+    "kind": "track",
+    "sources": [
+      {
+        "id": "CrjksF6zwQg",
+        "provider": "youtube_music",
+        "url": "https://music.youtube.com/watch?v=CrjksF6zwQg"
+      },
+      {
+        "id": "2EAvOY1uymm5ZAd0ZbnnPW",
+        "provider": "spotify",
+        "url": "https://open.spotify.com/track/2EAvOY1uymm5ZAd0ZbnnPW"
+      }
+    ],
+    "title": "introvertált dal"
+  },
+  {
+    "album": "Puskás Aréna Live (2024)",
+    "artists": [
+      "Azahriah"
+    ],
+    "artwork_url": "https://i.scdn.co/image/ab67616d0000b273921b5d3835803748c71964f0",
+    "duration_ms": 214660,
+    "isrc": null,
+    "kind": "track",
+    "sources": [
+      {
+        "id": "02qCdgO1kHw0kvDr137tOC",
+        "provider": "spotify",
+        "url": "https://open.spotify.com/track/02qCdgO1kHw0kvDr137tOC"
+      }
+    ],
+    "title": "Introvertált dal - Live"
+  }
+]

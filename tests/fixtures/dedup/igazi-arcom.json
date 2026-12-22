@@ -1,0 +1,76 @@
+[
+  {
+    "album": "az igazi arcom (feat. glxy & JUGGHÁLÓZAT)",
+    "artists": [
+      "ászka"
+    ],
+    "artwork_url": "https://cdn-images.dzcdn.net/images/cover/80399f19b570d5bb9965f91df5b0f146/1000x1000-000000-80-0-0.jpg",
+    "duration_ms": 131000,
+    "isrc": "QZDA42579251",
+    "kind": "track",
+    "sources": [
+      {
+        "id": "3418050721",
+        "provider": "deezer",
+        "url": "https://www.deezer.com/track/3418050721"
+      }
+    ],
+    "title": "az igazi arcom (feat. glxy & JUGGHÁLÓZAT)"
+  },
+  {
+    "album": null,
+    "artists": [
+      "ászka"
+    ],
+    "artwork_url": "https://i1.sndcdn.com/artworks-ikbxNqpo2W8Hjegs-Bfptyw-large.jpg",
+    "duration_ms": 131388,
+    "isrc": null,
+    "kind": "track",
+    "sources": [
+      {
+        "id": "2104927497",
+        "provider": "soundcloud",
+        "url": "https://soundcloud.com/567j235gdfgv47j/aszka-az-igazi-arcom-feat-glxy"
+      }
+    ],
+    "title": "ászka - az igazi arcom (feat. glxy)"
+  },
+  {
+    "album": "az igazi arcom",
+    "artists": [
+      "ászka"
+    ],
+    "artwork_url": "https://yt3.googleusercontent.com/2ZeUtFAUVicApm4RSc68Hs9Q3KKBilAi_tdTksK2N0gn0tlMJ_LG6WuE1JjGfhnUAa-VXeNRSFDVdrdD=w120-h120-l90-rj",
+    "duration_ms": 132000,
+    "isrc": null,
+    "kind": "track",
+    "sources": [
+      {
+        "id": "tnYbg8PjCn0",
+        "provider": "youtube_music",
+        "url": "https://music.youtube.com/watch?v=tnYbg8PjCn0"
+      }
+    ],
+    "title": "az igazi arcom (feat. glxy & JUGGHÁLÓZAT)"
+  },
+  {
+    "album": "az igazi arcom",
+    "artists": [
+      "ászka",
+      "glxy",
+      "JUGGHÁLÓZAT"
+    ],
+    "artwork_url": "https://i.scdn.co/image/ab67616d0000b273e17ce35065bee68b1be1f7f4",
+    "duration_ms": 131320,
+    "isrc": null,
+    "kind": "track",
+    "sources": [
+      {
+        "id": "5YEBDJbx1ZPuV9HwTgL8YC",
+        "provider": "spotify",
+        "url": "https://open.spotify.com/track/5YEBDJbx1ZPuV9HwTgL8YC"
+      }
+    ],
+    "title": "az igazi arcom"
+  }
+]

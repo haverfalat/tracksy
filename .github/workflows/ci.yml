@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Rust tests & binding checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install ffmpeg for pipeline tests
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Run Rust tests
+        run: cargo test
+      - name: Check Python binding
+        run: cargo check --manifest-path bindings/python/Cargo.toml
+      - name: Check Node.js binding
+        run: cargo check --manifest-path bindings/node/Cargo.toml

@@ -1,0 +1,62 @@
+[
+  {
+    "album": "ászka",
+    "artists": [
+      "ászka"
+    ],
+    "artwork_url": "https://cdn-images.dzcdn.net/images/cover/3b2053c6fe84ef0437abaa615e389ea4/1000x1000-000000-80-0-0.jpg",
+    "duration_ms": 133000,
+    "isrc": "QZWFQ2579376",
+    "kind": "track",
+    "sources": [
+      {
+        "id": "3487021991",
+        "provider": "deezer",
+        "url": "https://www.deezer.com/track/3487021991"
+      },
+      {
+        "id": "lmaXgacFKm4",
+        "provider": "youtube_music",
+        "url": "https://music.youtube.com/watch?v=lmaXgacFKm4"
+      }
+    ],
+    "title": "szopdki (feat. hug dealer)"
+  },
+  {
+    "album": null,
+    "artists": [
+      "ászka"
+    ],
+    "artwork_url": "https://i1.sndcdn.com/artworks-mg1NMJySQHcImEQr-X5QVQg-large.png",
+    "duration_ms": 133166,
+    "isrc": null,
+    "kind": "track",
+    "sources": [
+      {
+        "id": "2183805839",
+        "provider": "soundcloud",
+        "url": "https://soundcloud.com/mateuszzs/aszka-szopdki-feat-hug-dealer-8"
+      }
+    ],
+    "title": "ászka  szopdki feat hug dealer"
+  },
+  {
+    "album": "ászka",
+    "artists": [
+      "ászka",
+      "hug dealer"
+    ],
+    "artwork_url": "https://i.scdn.co/image/ab67616d0000b2736e63b628c0138b44890f1c23",
+    "duration_ms": 133084,
+    "isrc": null,
+    "kind": "track",
+    "sources": [
+      {
+        "id": "7iRCvlhCUmAHtL9b7QdHvS",
+        "provider": "spotify",
+        "url": "https://open.spotify.com/track/7iRCvlhCUmAHtL9b7QdHvS"
+      }
+    ],
+    "title": "szopdki"
+  }
+]

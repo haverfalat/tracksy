@@ -1,0 +1,43 @@
+[
+  {
+    "album": "panaxia",
+    "artists": [
+      "ászka"
+    ],
+    "artwork_url": "https://cdn-images.dzcdn.net/images/cover/916e053705c7e0b69e50b85d3319793a/1000x1000-000000-80-0-0.jpg",
+    "duration_ms": 109000,
+    "isrc": "QZHNC2656431",
+    "kind": "track",
+    "sources": [
+      {
+        "id": "3829192791",
+        "provider": "deezer",
+        "url": "https://www.deezer.com/track/3829192791"
+      },
+      {
+        "id": "2R7N5t4JgU0guNgJDISxqn",
+        "provider": "spotify",
+        "url": "https://open.spotify.com/track/2R7N5t4JgU0guNgJDISxqn"
+      }
+    ],
+    "title": "szét vagyok"
+  },
+  {
+    "album": null,
+    "artists": [
+      "ászka"
+    ],
+    "artwork_url": "https://i1.sndcdn.com/artworks-6SF9VAqniOiPtPqD-sP3xsw-large.png",
+    "duration_ms": 109682,
+    "isrc": null,
+    "kind": "track",
+    "sources": [
+      {
+        "id": "2264851289",
+        "provider": "soundcloud",
+        "url": "https://soundcloud.com/mateuszzs/aszka-szet-vagyok-8"
+      }
+    ],
+    "title": "ászka szét vagyok"
+  }
+]

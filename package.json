@@ -1,0 +1,31 @@
+{
+  "name": "tracksy",
+  "version": "0.1.0",
+  "description": "Credential-free music catalog search, metadata, lyrics, and download toolkit (Rust + Node.js + Python + CLI)",
+  "license": "MIT",
+  "type": "module",
+  "main": "bindings/node/index.js",
+  "types": "bindings/node/index.d.ts",
+  "exports": "./bindings/node/index.js",
+  "files": [
+    "bindings/node/index.js",
+    "bindings/node/index.d.ts",
+    "bindings/node/*.node",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/haverfalat/tracksy.git"
+  },
+  "scripts": {
+    "build": "napi build --manifest-path bindings/node/Cargo.toml --output-dir bindings/node --release",
+    "test": "node --test bindings/node/test.js bindings/node/downloaders.test.js"
+  },
+  "napi": {
+    "binaryName": "tracksy",
+    "packageName": "tracksy"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "3.12.0"
+  }
+}

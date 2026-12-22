@@ -1,0 +1,30 @@
+[
+  {
+    "album": "秘 33",
+    "artists": [
+      "ászka"
+    ],
+    "artwork_url": "https://cdn-images.dzcdn.net/images/cover/cf4d0aeb4ffbc2dc6067eba43497e1cb/1000x1000-000000-80-0-0.jpg",
+    "duration_ms": 107000,
+    "isrc": "QTAJC2627610",
+    "kind": "track",
+    "sources": [
+      {
+        "id": "4455510562",
+        "provider": "deezer",
+        "url": "https://www.deezer.com/track/4455510562"
+      },
+      {
+        "id": "T7cg4SebSRg",
+        "provider": "youtube_music",
+        "url": "https://music.youtube.com/watch?v=T7cg4SebSRg"
+      },
+      {
+        "id": "3mMdKdSJNuakdzZFF92PnG",
+        "provider": "spotify",
+        "url": "https://open.spotify.com/track/3mMdKdSJNuakdzZFF92PnG"
+      }
+    ],
+    "title": "VAULTT"
+  }
+]
