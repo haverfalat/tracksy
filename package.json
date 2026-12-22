@@ -1,6 +1,6 @@
 {
   "name": "tracksy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Credential-free music catalog search, metadata, lyrics, and download toolkit (Rust + Node.js + Python + CLI)",
   "license": "MIT",
   "type": "module",
