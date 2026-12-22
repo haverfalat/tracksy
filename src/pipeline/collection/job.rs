@@ -18,6 +18,38 @@ pub(super) async fn run(
             title: track.title.clone(),
         });
     }
+    if let Some(ext) = options.download.format.expected_extension() {
+        let template = if grouped {
+            &options.naming.collection
+        } else {
+            &options.naming.single
+        };
+        if let Ok(dest) = crate::pipeline::files::planned_destination(
+            &track,
+            &options.download.directory,
+            template,
+            grouped,
+            number,
+            ext,
+        ) && dest.exists()
+        {
+            let error = format!("destination already exists: {}", dest.display());
+            if let Some(progress) = &progress {
+                let _ = progress.send(CollectionProgress::TrackFinished {
+                    index,
+                    total,
+                    title: track.title.clone(),
+                    saved: Vec::new(),
+                    error: Some(error.clone()),
+                });
+            }
+            return CollectionJob {
+                track,
+                outcome: None,
+                error: Some(error),
+            };
+        }
+    }
     let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
     let forwarder = progress.as_ref().map(|progress| {
         let progress = progress.clone();
@@ -25,18 +57,37 @@ pub(super) async fn run(
     });
     let mut download = options.download.clone();
     download.progress = Some(sender);
-    let mut outcome = prepare::perform(
-        client,
-        &mut track,
-        &download,
-        &options.country,
-        options.enrich,
-        options.providers.as_deref(),
-    )
-    .await;
+    let want_lyrics = options.lyrics.embed || options.lyrics.save_lrc;
+    let lyrics_query = want_lyrics.then(|| crate::lyrics::LyricsQuery::from_track(&track));
+    let (mut outcome, prefetched_lyrics) = tokio::join!(
+        prepare::perform(
+            client,
+            &mut track,
+            &download,
+            &options.country,
+            options.enrich,
+            options.providers.as_deref(),
+        ),
+        async {
+            match lyrics_query {
+                Some(query) => client.lyrics(&query, options.lyrics.providers.as_deref()).await,
+                None => None,
+            }
+        }
+    );
     let saved = match &mut outcome {
         Ok(result) => {
-            match super::publish::finish(client, &mut track, result, options, grouped, number).await {
+            match super::publish::finish(
+                client,
+                &mut track,
+                result,
+                options,
+                grouped,
+                number,
+                prefetched_lyrics,
+            )
+            .await
+            {
                 Ok(saved) => saved,
                 Err(error) => {
                     outcome = Err(error);

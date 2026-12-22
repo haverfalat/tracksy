@@ -35,7 +35,19 @@ fn destination_path(
     Ok(root.join(naming::render(template, &fields)?))
 }
 
+pub fn planned_destination(
+    track: &Item,
+    root: &Path,
+    template: &str,
+    grouped: bool,
+    number: usize,
+    extension: &str,
+) -> Result<PathBuf, String> {
+    destination_path(track, root, template, grouped, number, extension)
+}
+
 pub async fn publish(
+    http: &reqwest::Client,
     track: &Item,
     path: &Path,
     root: &Path,
@@ -64,7 +76,7 @@ pub async fn publish(
         .flatten()
         .filter(|l| !l.instrumental)
         .and_then(|l| l.lrc.as_deref().or(Some(l.plain.as_str())));
-    super::tags::write(track, path, grouped.then_some(number), embedded).await?;
+    super::tags::write(http, track, path, grouped.then_some(number), embedded).await?;
     tokio::fs::hard_link(path, &destination)
         .await
         .map_err(|error| format!("cannot publish {}: {error}", destination.display()))?;

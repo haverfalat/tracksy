@@ -1,13 +1,8 @@
 use crate::Item;
 use std::{path::Path, process::Stdio};
 
-async fn fetch_cover(url: &str) -> Option<Vec<u8>> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(8))
-        .build()
-        .ok()?;
-    client
-        .get(url)
+async fn fetch_cover(http: &reqwest::Client, url: &str) -> Option<Vec<u8>> {
+    http.get(url)
         .send()
         .await
         .ok()?
@@ -20,6 +15,7 @@ async fn fetch_cover(url: &str) -> Option<Vec<u8>> {
 }
 
 pub async fn write(
+    http: &reqwest::Client,
     track: &Item,
     path: &Path,
     number: Option<usize>,
@@ -34,7 +30,7 @@ pub async fn write(
     let cover = path.with_file_name(".cover.jpg");
     let embed_cover = matches!(extension, "mp3" | "m4a" | "flac" | "opus" | "ogg");
     let image = match &track.artwork_url {
-        Some(url) if embed_cover => fetch_cover(url).await,
+        Some(url) if embed_cover => fetch_cover(http, url).await,
         _ => None,
     };
     if let Some(image) = image {

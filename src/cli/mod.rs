@@ -139,6 +139,8 @@ async fn run_lyrics_only(
     ui: &ui::Ui,
     start: Instant,
 ) -> Result {
+    use futures::{StreamExt, stream};
+
     let collection = resolved.kind != ResourceKind::Track;
     let save_files = args.download.lrc || args.download.output.is_some() || collection;
     let cfg = client.config();
@@ -147,16 +149,32 @@ async fn run_lyrics_only(
     } else {
         &cfg.naming.single
     };
+    let mut albums = std::collections::HashMap::new();
+    let numbered: Vec<_> = resolved
+        .tracks
+        .iter()
+        .enumerate()
+        .map(|(index, track)| {
+            let key = (track.artists.first().cloned(), track.album.clone());
+            let number = albums.entry(key).or_insert(0usize);
+            *number += 1;
+            (index, *number, track)
+        })
+        .collect();
+
+    let mut fetched: Vec<_> = stream::iter(numbered.into_iter().map(|(index, number, track)| async move {
+        let lyrics = client.lyrics_for_track(track, None).await;
+        (index, number, track, lyrics)
+    }))
+    .buffer_unordered(cfg.jobs.clamp(1, 16))
+    .collect()
+    .await;
+    fetched.sort_by_key(|(index, _, _, _)| *index);
+
     let mut found = 0usize;
     let mut missing = 0usize;
     let mut json_rows = Vec::new();
-    let mut albums = std::collections::HashMap::new();
-
-    for track in &resolved.tracks {
-        let key = (track.artists.first().cloned(), track.album.clone());
-        let number = albums.entry(key).or_insert(0usize);
-        *number += 1;
-        let lyrics = client.lyrics_for_track(track, None).await;
+    for (_, number, track, lyrics) in fetched {
         if let Some(lyrics) = lyrics {
             found += 1;
             if args.display.json {
@@ -168,7 +186,7 @@ async fn run_lyrics_only(
                     &cfg.download.directory,
                     template,
                     collection,
-                    *number,
+                    number,
                 )
                 .await
                 .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;

@@ -31,6 +31,15 @@ impl AudioFormat {
             Self::Alac => "alac",
         }
     }
+
+    pub(crate) fn expected_extension(self) -> Option<&'static str> {
+        match self {
+            Self::Original => None,
+            Self::Vorbis => Some("ogg"),
+            Self::Alac => Some("m4a"),
+            other => Some(other.argument()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

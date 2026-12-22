@@ -6,22 +6,43 @@ mod megalobiz;
 mod unison;
 
 use super::{Lyrics, LyricsProvider, LyricsQuery};
+use futures::stream::{FuturesUnordered, StreamExt};
 use std::time::Duration;
 
-const PROVIDER_TIMEOUT: Duration = Duration::from_secs(5);
+const PROVIDER_TIMEOUT: Duration = Duration::from_secs(4);
 
 pub(super) async fn fetch(
     http: &reqwest::Client,
     query: &LyricsQuery,
     providers: &[LyricsProvider],
 ) -> Option<Lyrics> {
-    for &provider in providers {
-        let attempt = tokio::time::timeout(PROVIDER_TIMEOUT, fetch_one(http, query, provider))
-            .await
-            .ok()
-            .flatten();
-        if let Some(lyrics) = attempt {
-            return Some(lyrics);
+    if providers.is_empty() {
+        return None;
+    }
+    let mut pending = FuturesUnordered::new();
+    for (index, &provider) in providers.iter().enumerate() {
+        pending.push(async move {
+            let result = tokio::time::timeout(PROVIDER_TIMEOUT, fetch_one(http, query, provider))
+                .await
+                .ok()
+                .flatten();
+            (index, result)
+        });
+    }
+
+    let mut settled = vec![false; providers.len()];
+    let mut hits: Vec<Option<Lyrics>> = vec![None; providers.len()];
+
+    while let Some((index, result)) = pending.next().await {
+        settled[index] = true;
+        hits[index] = result;
+        for i in 0..providers.len() {
+            if !settled[i] {
+                break;
+            }
+            if hits[i].is_some() {
+                return hits[i].take();
+            }
         }
     }
     None

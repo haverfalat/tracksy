@@ -11,12 +11,15 @@ pub(super) async fn finish(
     options: &CollectionOptions,
     grouped: bool,
     number: usize,
+    prefetched_lyrics: Option<crate::lyrics::Lyrics>,
 ) -> Result<Vec<PathBuf>, String> {
     let mut saved = Vec::new();
     let Some(download) = &mut outcome.download else {
         return Ok(saved);
     };
-    let fetched_lyrics = if options.lyrics.embed || options.lyrics.save_lrc {
+    let fetched_lyrics = if prefetched_lyrics.is_some() {
+        prefetched_lyrics
+    } else if options.lyrics.embed || options.lyrics.save_lrc {
         client
             .lyrics_for_track(track, options.lyrics.providers.as_deref())
             .await
@@ -33,6 +36,7 @@ pub(super) async fn finish(
                 &options.naming.single
             };
             files::publish(
+                &client.http,
                 track,
                 &staged,
                 &options.download.directory,
