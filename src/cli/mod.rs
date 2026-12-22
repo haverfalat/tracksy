@@ -1,5 +1,6 @@
 mod args;
 mod config;
+mod deps;
 mod progress;
 mod ui;
 
@@ -70,6 +71,25 @@ pub async fn run() -> Result {
     if args.download.lyrics_only {
         return run_lyrics_only(&client, &resolved, &args, &ui, start).await;
     }
+    let yt_dlp_path = args
+        .download
+        .yt_dlp
+        .as_ref()
+        .and_then(|p| p.to_str())
+        .or_else(|| {
+            client
+                .config()
+                .downloaders
+                .as_deref()?
+                .iter()
+                .find_map(|d| match d {
+                    tracksy::downloaders::DownloaderConfig::YtDlp { options, .. } => {
+                        options.executable.to_str()
+                    }
+                    _ => None,
+                })
+        });
+    deps::ensure(yt_dlp_path, &ui)?;
     let collection = resolved.kind != ResourceKind::Track;
     let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
     let mut options = client.config().collection_options();

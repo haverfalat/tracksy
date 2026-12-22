@@ -1635,7 +1635,7 @@ checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
 name = "tracksy"
-version = "0.1.0"
+version = "0.1.4"
 dependencies = [
  "base64 0.22.1",
  "clap",
@@ -1654,7 +1654,7 @@ dependencies = [
 
 [[package]]
 name = "tracksy-node"
-version = "0.1.0"
+version = "0.1.4"
 dependencies = [
  "napi",
  "napi-build",
@@ -1666,7 +1666,7 @@ dependencies = [
 
 [[package]]
 name = "tracksy-python"
-version = "0.1.0"
+version = "0.1.4"
 dependencies = [
  "pyo3",
  "pythonize",
