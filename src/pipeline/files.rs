@@ -1,6 +1,6 @@
 use super::naming::{self, Fields};
-use crate::Item;
 use crate::lyrics::Lyrics;
+use crate::{Item, Tracksy};
 use std::path::{Path, PathBuf};
 
 fn destination_path(
@@ -47,7 +47,7 @@ pub fn planned_destination(
 }
 
 pub async fn publish(
-    http: &reqwest::Client,
+    client: &Tracksy,
     track: &Item,
     path: &Path,
     root: &Path,
@@ -76,7 +76,7 @@ pub async fn publish(
         .flatten()
         .filter(|l| !l.instrumental)
         .and_then(|l| l.lrc.as_deref().or(Some(l.plain.as_str())));
-    super::tags::write(http, track, path, grouped.then_some(number), embedded).await?;
+    super::tags::write(client, track, path, grouped.then_some(number), embedded).await?;
     tokio::fs::hard_link(path, &destination)
         .await
         .map_err(|error| format!("cannot publish {}: {error}", destination.display()))?;

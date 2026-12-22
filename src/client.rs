@@ -1,5 +1,8 @@
 use crate::{Error, Item, Kind, Provider, SearchResult, metadata, search};
+use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::Mutex;
 
 #[derive(Clone)]
 pub struct Tracksy {
@@ -9,6 +12,7 @@ pub struct Tracksy {
     pub(crate) config: crate::config::ClientConfig,
     pub(crate) soundcloud: metadata::soundcloud::Soundcloud,
     pub(crate) spotify: metadata::spotify::Spotify,
+    pub(crate) cover_cache: Arc<Mutex<HashMap<String, Option<Vec<u8>>>>>,
 }
 
 impl Tracksy {
@@ -31,6 +35,7 @@ impl Tracksy {
             },
             soundcloud: Default::default(),
             spotify: Default::default(),
+            cover_cache: Default::default(),
             http: reqwest::Client::builder()
                 .user_agent("tracksy/0.1")
                 .timeout(Duration::from_secs(8))

@@ -36,7 +36,7 @@ pub(super) async fn finish(
                 &options.naming.single
             };
             files::publish(
-                &client.http,
+                client,
                 track,
                 &staged,
                 &options.download.directory,

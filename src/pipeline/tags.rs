@@ -1,21 +1,31 @@
-use crate::Item;
+use crate::{Item, Tracksy};
 use std::{path::Path, process::Stdio};
 
-async fn fetch_cover(http: &reqwest::Client, url: &str) -> Option<Vec<u8>> {
-    http.get(url)
+async fn fetch_cover(client: &Tracksy, url: &str) -> Option<Vec<u8>> {
+    if let Some(cached) = client.cover_cache.lock().await.get(url).cloned() {
+        return cached;
+    }
+    let bytes = client
+        .http
+        .get(url)
         .send()
         .await
-        .ok()?
-        .error_for_status()
-        .ok()?
-        .bytes()
-        .await
         .ok()
-        .map(|bytes| bytes.to_vec())
+        .and_then(|r| r.error_for_status().ok());
+    let data = match bytes {
+        Some(resp) => resp.bytes().await.ok().map(|b| b.to_vec()),
+        None => None,
+    };
+    client
+        .cover_cache
+        .lock()
+        .await
+        .insert(url.to_owned(), data.clone());
+    data
 }
 
 pub async fn write(
-    http: &reqwest::Client,
+    client: &Tracksy,
     track: &Item,
     path: &Path,
     number: Option<usize>,
@@ -30,7 +40,7 @@ pub async fn write(
     let cover = path.with_file_name(".cover.jpg");
     let embed_cover = matches!(extension, "mp3" | "m4a" | "flac" | "opus" | "ogg");
     let image = match &track.artwork_url {
-        Some(url) if embed_cover => fetch_cover(http, url).await,
+        Some(url) if embed_cover => fetch_cover(client, url).await,
         _ => None,
     };
     if let Some(image) = image {
