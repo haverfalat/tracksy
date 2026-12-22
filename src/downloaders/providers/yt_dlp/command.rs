@@ -32,7 +32,9 @@ pub(super) fn build(
         .arg("--audio-format")
         .arg(options.format.argument())
         .arg("--retries")
-        .arg(config.retries.to_string());
+        .arg(config.retries.to_string())
+        .arg("--concurrent-fragments")
+        .arg("4");
     command
         .arg("--progress-template")
         .arg("download:tracksy-progress:%(progress)j");

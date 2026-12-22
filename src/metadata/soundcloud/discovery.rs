@@ -1,4 +1,5 @@
 use crate::Error;
+use futures::stream::{FuturesUnordered, StreamExt};
 
 pub(super) async fn discover(http: &reqwest::Client) -> Result<String, Error> {
     let html = http
@@ -8,29 +9,36 @@ pub(super) async fn discover(http: &reqwest::Client) -> Result<String, Error> {
         .error_for_status()?
         .text()
         .await?;
-    for part in html
+    let urls: Vec<String> = html
         .split("src=\"")
         .skip(1)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-    {
-        let url = part.split('"').next().unwrap_or_default();
-        if !url.starts_with("https://a-v2.sndcdn.com/") || !url.ends_with(".js") {
-            continue;
-        }
-        let js = http
-            .get(url)
-            .send()
-            .await?
-            .error_for_status()?
-            .text()
-            .await?;
-        if let Some(tail) = js.split("client_id:\"").nth(1) {
+        .filter_map(|part| {
+            let url = part.split('"').next().unwrap_or_default();
+            (url.starts_with("https://a-v2.sndcdn.com/") && url.ends_with(".js"))
+                .then(|| url.to_owned())
+        })
+        .collect();
+    let mut pending = FuturesUnordered::new();
+    for url in urls.into_iter().rev() {
+        pending.push(async move {
+            let js = http
+                .get(url)
+                .send()
+                .await
+                .ok()?
+                .error_for_status()
+                .ok()?
+                .text()
+                .await
+                .ok()?;
+            let tail = js.split("client_id:\"").nth(1)?;
             let id = tail.split('"').next().unwrap_or_default();
-            if id.len() == 32 && id.bytes().all(|c| c.is_ascii_alphanumeric()) {
-                return Ok::<_, Error>(id.to_owned());
-            }
+            (id.len() == 32 && id.bytes().all(|c| c.is_ascii_alphanumeric())).then(|| id.to_owned())
+        });
+    }
+    while let Some(found) = pending.next().await {
+        if let Some(id) = found {
+            return Ok(id);
         }
     }
     Err(Error::InvalidResponse)

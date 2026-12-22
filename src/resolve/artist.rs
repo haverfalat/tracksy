@@ -145,7 +145,7 @@ async fn soundcloud_artist(
                 (index, result)
             },
         ))
-        .buffer_unordered(4)
+        .buffer_unordered(8)
         .collect()
         .await;
         let mut expanded = expanded;

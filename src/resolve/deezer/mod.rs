@@ -106,12 +106,25 @@ async fn album(
     album: &Value,
     limit: Option<usize>,
 ) -> Result<Vec<Item>, Error> {
-    let rows = pages::get(
-        http,
-        &format!("https://api.deezer.com/album/{id}/tracks?limit=100"),
-        limit,
-    )
-    .await?;
+    let embedded = album["tracks"]["data"].as_array();
+    let total = album["nb_tracks"].as_u64().map(|n| n as usize);
+    let rows = match (embedded, total) {
+        (Some(data), Some(nb)) if !data.is_empty() && (data.len() >= nb || limit.is_some_and(|l| data.len() >= l)) => {
+            let mut list = data.clone();
+            if let Some(limit) = limit {
+                list.truncate(limit);
+            }
+            list
+        }
+        _ => {
+            pages::get(
+                http,
+                &format!("https://api.deezer.com/album/{id}/tracks?limit=100"),
+                limit,
+            )
+            .await?
+        }
+    };
     rows.into_iter()
         .map(|mut row| {
             row["album"] = serde_json::json!({"title":album["title"],"cover_xl":album["cover_xl"],"release_date":album["release_date"]});
