@@ -21,10 +21,10 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             bin: tracksy
-          - os: macos-14
+          - os: macos-latest
             target: aarch64-apple-darwin
             bin: tracksy
-          - os: macos-13
+          - os: macos-latest
             target: x86_64-apple-darwin
             bin: tracksy
           - os: windows-latest
@@ -63,14 +63,17 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64
-          - os: macos-14
+          - os: macos-latest
             target: aarch64
-          - os: macos-13
+          - os: macos-latest
             target: x86_64
           - os: windows-latest
             target: x64
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.target }}
@@ -118,9 +121,9 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-          - os: macos-14
+          - os: macos-latest
             target: aarch64-apple-darwin
-          - os: macos-13
+          - os: macos-latest
             target: x86_64-apple-darwin
           - os: windows-latest
             target: x86_64-pc-windows-msvc
