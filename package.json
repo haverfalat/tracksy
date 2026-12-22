@@ -17,6 +17,22 @@
     "type": "git",
     "url": "https://github.com/haverfalat/tracksy.git"
   },
+  "homepage": "https://github.com/haverfalat/tracksy#readme",
+  "bugs": {
+    "url": "https://github.com/haverfalat/tracksy/issues"
+  },
+  "keywords": [
+    "music",
+    "lyrics",
+    "lrc",
+    "ttml",
+    "spotify",
+    "deezer",
+    "soundcloud",
+    "youtube-music",
+    "downloader",
+    "metadata"
+  ],
   "scripts": {
     "build": "napi build --manifest-path bindings/node/Cargo.toml --output-dir bindings/node --release",
     "test": "node --test bindings/node/test.js bindings/node/downloaders.test.js"
