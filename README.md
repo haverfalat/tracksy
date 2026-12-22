@@ -42,9 +42,6 @@ Pick your platform for install steps, `ClientConfig`, full API reference, and ex
 ## More Docs
 
 - [Lyrics Providers](docs/lyrics.md) — speed-ranked no-auth backends (`better_lyrics`, `lrc_red`, `lrclib`, `bini_lyrics`, `unison`, `megalobiz`)
-- [Downloaders](docs/downloaders.md) — `yt-dlp` and `lucida` setup, formats, fallback
-- [Metadata Providers](docs/providers.md) — catalog coverage & provider details
-- [Publishing & Releases](docs/publishing.md) — automated GitHub Releases, PyPI, and npm CI/CD
 
 ## License
 
