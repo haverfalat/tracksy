@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "tracksy"
 version = "0.1.0"
-description = "Search, resolve metadata, fetch word-synced lyrics, and download audio across Spotify, Deezer, SoundCloud, YouTube Music, and iTunes — with zero API keys."
+description = "Search, resolve metadata, fetch synced lyrics, and download audio across Spotify, Deezer, SoundCloud, YouTube Music, and iTunes with no API keys."
 readme = "../../README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"

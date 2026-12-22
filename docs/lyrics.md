@@ -1,6 +1,6 @@
 # Lyrics
 
-Tracksy fetches **plain**, **line-synced (LRC)**, and **word-timed (TTML / syllable)** lyrics from **6 fast, free, no-auth backends** — no API keys, no AI transcription, no proxy servers.
+Tracksy fetches **plain**, **line-synced (LRC)**, and **word-timed (TTML / syllable)** lyrics from 6 fast, free, no-auth backends. No API keys or proxy servers needed.
 
 ## Default Provider Order (fastest first)
 
@@ -8,12 +8,12 @@ Benchmarked directly against mainstream and indie/Hungarian tracks:
 
 | Priority | ID | Backend | Typical Latency | Sync Level | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `better_lyrics` | `lyrics-api.boidu.dev` | ~160–190 ms | Word-timed TTML | Fastest word-level source |
-| 2 | `lrc_red` | `lrc.red` | ~200–290 ms | Word / line JSON | ISRC lookup + strong indie/Hungarian coverage |
-| 3 | `lrclib` | `lrclib.net` | ~330–425 ms | Line-synced + plain | Reliable open database |
-| 4 | `bini_lyrics` | `lyrics-api.binimum.org` | ~300–525 ms | Word-timed TTML | Wide catalog, duration-matched |
-| 5 | `unison` | `unison.boidu.dev` | ~440–820 ms | Word-timed TTML / LRC | Community-curated richsync |
-| 6 | `megalobiz` | `api.megalobiz.com/api/public/v1` | ~580–875 ms | Line-synced LRC | Official free public API (30 req/min no key) |
+| 1 | `better_lyrics` | `lyrics-api.boidu.dev` | ~160-190 ms | Word-timed TTML | Fastest word-level source |
+| 2 | `lrc_red` | `lrc.red` | ~200-290 ms | Word / line JSON | ISRC lookup + strong indie/Hungarian coverage |
+| 3 | `lrclib` | `lrclib.net` | ~330-425 ms | Line-synced + plain | Reliable open database |
+| 4 | `bini_lyrics` | `lyrics-api.binimum.org` | ~300-525 ms | Word-timed TTML | Wide catalog, duration-matched |
+| 5 | `unison` | `unison.boidu.dev` | ~440-820 ms | Word-timed TTML / LRC | Community-curated richsync |
+| 6 | `megalobiz` | `api.megalobiz.com/api/public/v1` | ~580-875 ms | Line-synced LRC | Official free public API (30 req/min no key) |
 
 > **Authenticated providers (noted, not enabled by default):** Apple Music AMP API, Spotify Color Lyrics, Deezer Pipe GraphQL, Musixmatch API, Genius official API, and SpicyLyrics (`developers.spicylyrics.org`) all require API keys or user tokens.
 

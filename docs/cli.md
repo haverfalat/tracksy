@@ -31,7 +31,7 @@ tracksy https://open.spotify.com/album/ID          # direct Spotify/Deezer/Sound
 | `-o, --output <dir>` | Parent download directory (default: `.`) |
 | `-f, --format <fmt>` | `mp3` (default, 320 kbps), `m4a`, `flac`, `wav`, `opus`, `aac`, `vorbis`, `alac`, `original` |
 | `--quality best\|worst` | Source selection (default: `best`; forces max encoder quality for lossy formats) |
-| `--bitrate <kbps>` | Explicit lossy bitrate (8–1536) |
+| `--bitrate <kbps>` | Explicit lossy bitrate (8-1536) |
 | `--source <list>` | Comma-separated download platforms in priority order (e.g. `--source soundcloud,youtube_music`) |
 | `--downloader <id>` | Restrict to one downloader (`yt-dlp` or `lucida`) |
 | `-j, --jobs <1-16>` | Concurrent downloads (defaults to CPU count, capped at 8) |
@@ -54,8 +54,8 @@ tracksy https://open.spotify.com/album/ID          # direct Spotify/Deezer/Sound
 - Placeholders: `{artist}`, `{album_artist}`, `{album}`, `{title}`, `{track}` / `{track:02}`, `{year}`, `{ext}`
 
 ### Display
-- `--dry-run` — show resolved track list without downloading
-- `--json` — machine-readable JSON output
-- `-q, --quiet` — suppress progress and normal output
-- `-v, --verbose` — show full track/source list, full paths, and untruncated errors
+- `--dry-run`: show resolved track list without downloading
+- `--json`: machine-readable JSON output
+- `-q, --quiet`: suppress progress and normal output
+- `-v, --verbose`: show full track/source list, full paths, and untruncated errors
 - `--color auto\|always\|never`

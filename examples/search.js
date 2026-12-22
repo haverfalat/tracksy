@@ -6,7 +6,7 @@ const results = await client.search("ászka VAULTT");
 console.timeEnd("search");
 
 for (const track of results.items) {
-  console.log(`${track.artists.join(", ")} — ${track.title}`);
+  console.log(`${track.artists.join(", ")} - ${track.title}`);
   console.table(track.sources);
 }
 

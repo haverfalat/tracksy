@@ -41,7 +41,7 @@ client = tracksy.Tracksy({
 })
 ```
 
-All fields are optional — `tracksy.Tracksy()` works with sensible defaults (`yt-dlp` registered automatically, `mp3` 320 kbps, best quality, all metadata providers, all 6 no-auth lyrics providers, lyrics auto-embedding enabled).
+All fields are optional. `tracksy.Tracksy()` works with sensible defaults (`yt-dlp` registered automatically, `mp3` 320 kbps, best quality, all metadata providers, all 6 no-auth lyrics providers, lyrics auto-embedding enabled).
 
 ## API Reference
 

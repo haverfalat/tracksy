@@ -9,7 +9,7 @@ pub enum Error {
     #[error("provider exceeded the search time budget")]
     SearchTimeout,
     #[error(
-        "query must contain 1–500 characters, limit must be 1–50, and country must be two ASCII letters"
+        "query must contain 1-500 characters, limit must be 1-50, and country must be two ASCII letters"
     )]
     InvalidSearch,
     #[error("HTTP request failed: {0}")]
