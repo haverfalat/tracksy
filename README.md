@@ -6,7 +6,7 @@
 [![npm](https://img.shields.io/npm/v/tracksy)](https://www.npmjs.com/package/tracksy)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**All-in-one music downloader, metadata search engine, and synced lyrics toolkit** powered by a single Rust core. Use it as a **CLI downloader** or as a **Python**, **Node.js**, or **Rust** package, with **no API keys required**.
+**All-in-one music downloader, metadata engine, and synced lyrics toolkit for CLI, Python, Node.js, and Rust.** Powered by a single Rust core, with no API keys required.
 
 - **Download music:** Grab single tracks, albums, playlists, or full artist discographies (MP3, FLAC, M4A, Opus, WAV, and more) with high-res cover art, pure-Rust tags, and embedded synced lyrics.
 - **Search and resolve metadata:** Query Spotify, Deezer, SoundCloud, YouTube Music, Apple Music / iTunes, and MusicBrainz concurrently, deduplicate matching recordings, and collect every platform link and ISRC in one object.

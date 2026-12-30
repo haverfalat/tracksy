@@ -2,7 +2,7 @@
 name = "tracksy"
 version = "0.1.8"
 edition = "2024"
-description = "Music downloader, cross-platform metadata search, and synced lyrics toolkit with no API keys"
+description = "All-in-one music downloader, metadata engine, and synced lyrics toolkit for CLI, Python, Node.js, and Rust."
 
 [features]
 default = ["cli"]
