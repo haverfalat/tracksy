@@ -8,6 +8,8 @@
 
 **All-in-one music downloader, metadata engine, and synced lyrics toolkit for CLI, Python, Node.js, and Rust.** Powered by a single Rust core, with no API keys required.
 
+![Tracksy CLI Demo](docs/assets/demo.svg)
+
 - **Download music:** Grab tracks, albums, playlists, or full artist discographies (MP3, FLAC, M4A, Opus, WAV, and more) with high-res cover art, pure-Rust tags, and embedded synced lyrics.
 - **Search and resolve metadata:** Query Spotify, Deezer, SoundCloud, YouTube Music, Apple Music / iTunes, and MusicBrainz concurrently, deduplicate matches, and collect every platform link and ISRC in one object.
 - **Fetch synced lyrics:** Pull word-timed TTML, line-synced LRC, and plain lyrics from 6 no-auth providers, saved as `.lrc` sidecars or embedded directly in audio files.
