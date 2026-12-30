@@ -1,98 +1,128 @@
 # CLI Guide
 
-`tracksy` uses the exact same `ClientConfig` and Rust core as the Node.js and Python packages.
+[README](../README.md) | **CLI** | [Python](python.md) | [JavaScript](javascript.md) | [Rust](rust.md) | [Lyrics](lyrics.md)
 
-## Basic Usage
+The `tracksy` CLI runs on the same `ClientConfig` and Rust core as the Python, Node.js, and Rust libraries.
+
+> [!NOTE]
+> `yt-dlp` and `ffmpeg` are required on `PATH` only for audio downloads. Search, `--dry-run`, link resolution, and `--lyrics-only` need no external binaries. Tagging and cover art embedding run in pure Rust via `lofty`.
+
+---
+
+## Quick Examples
 
 ```sh
-tracksy "ászka szét vagyok"                        # single track
-tracksy "lovecity" --type album                    # album / EP
-tracksy "ászka" --type artist                      # full artist discography
-tracksy https://open.spotify.com/album/ID          # direct music link, type detected automatically
+tracksy "The Weeknd Blinding Lights"                                # single track (MP3 320 kbps + cover + synced lyrics)
+tracksy "Daft Punk Discovery" --type album                          # album or EP
+tracksy "Daft Punk" --type artist --format flac --lrc               # full artist discography + .lrc sidecars
+tracksy "https://open.spotify.com/album/3dzwayfKJFk9mNM63fA3HO"     # direct link (type detected automatically)
+tracksy "The Weeknd Blinding Lights" --lyrics-only                  # print synced LRC lyrics to stdout
+tracksy "https://musicbrainz.org/release/MBID" --dry-run --verbose  # preview output paths and source URLs
 ```
 
-## Settings
+---
+
+## Persistent Settings (`tracksy config`)
 
 ```sh
-tracksy config setup
-tracksy config path
-tracksy config set jobs 4
-tracksy config set download.format flac
+tracksy config setup                                 # create starter config file (alias: init)
+tracksy config setup --spicy-lyrics                  # create starter config with Spicy Lyrics first
+tracksy config path                                  # print active config file path
+tracksy config set jobs 4                            # set any dotted ClientConfig key
+tracksy config set download.format flac              # set nested fields
 tracksy config set lyrics.providers spicy_lyrics,lrclib
-tracksy config show
-tracksy config check
-tracksy config unset lyrics.providers
+tracksy config show                                  # print saved JSON
+tracksy config check                                 # validate config and report SPICY_LYRICS_SECRET_KEY status
+tracksy config unset lyrics.providers                # restore a setting to its default
 ```
 
-`setup` (alias `init`) creates a per-user JSON file and refuses to overwrite an existing one. On Windows the default is `%APPDATA%\tracksy\config.json`. Use `config path` for the exact location on your system. You can also use `set` without running setup. It accepts dotted field names and JSON values or plain strings. Provider and source lists also accept comma-separated names.
+- **Precedence:** CLI flags > `--config PATH` > `TRACKSY_CONFIG` env var > default user config (`%APPDATA%\tracksy\config.json` on Windows, `~/.config/tracksy/config.json` on Linux, `~/Library/Application Support/tracksy/config.json` on macOS).
+- `config set` accepts JSON values, plain strings, and comma-separated lists for `providers` and `sources`.
+- `config setup` refuses to overwrite an existing file.
+- Developer keys are never stored in CLI config files; pass `SPICY_LYRICS_SECRET_KEY` through the environment.
 
-`--config PATH` selects a file for one command, then `TRACKSY_CONFIG` takes precedence over the default path. Only one file is read. Command flags override saved settings. Node.js and Python take their settings directly in code.
+---
 
-For a new file, `tracksy config setup --spicy-lyrics` puts [Spicy Lyrics](lyrics.md#spicy-lyrics) first and keeps all six defaults. Supply `SPICY_LYRICS_SECRET_KEY` through the environment. `config check` reports whether the key is present without displaying it or contacting the service.
+## Flags Reference
 
-## Key Flags
+### Search and Metadata
 
-### Search & Metadata
 | Flag | Description |
 | --- | --- |
 | `--type track\|album\|ep\|artist` | Query mode (default: `track`) |
-| `--artist <name>` | Add artist name to a song or album query |
-| `--providers <list>` | Comma-separated catalog providers (`deezer,itunes,soundcloud,youtube_music,spotify,musicbrainz`). Works in **all** modes including `--type artist` and enrichment. |
-| `--country <code>` | Two-letter storefront code (e.g. `US`, `HU`) |
+| `--artist <name>` | Add artist name to a track or album query |
+| `--providers <list>` | Comma-separated catalogs (`deezer,itunes,soundcloud,youtube_music,spotify,musicbrainz`). Applies to search, `--type artist`, and enrichment. |
+| `--country <code>` | Two-letter storefront code, e.g. `US`, `HU`, `GB` (default: `US`) |
 | `--limit <1-50>` | Results per provider (default: `10`) |
-| `--search-timeout <secs>` | Search timeout per provider |
-| `--pick <n>` | Select ranked result `#n` (1-indexed) |
-| `--max-tracks <n>` | Limit album/artist expansion |
+| `--search-timeout <secs>` | Per-provider search timeout (default: `8`) |
+| `--pick <n>` | Select ranked result `#n` (1-indexed, default: `1`) |
+| `--max-tracks <n>` | Cap album, playlist, or artist expansion |
 
-### Downloading & Quality
+### Downloading and Quality
+
 | Flag | Description |
 | --- | --- |
-| `-o, --output <dir>` | Parent download directory (default: `.`) |
+| `-o, --output <dir>` | Output directory (default: `.`) |
 | `-f, --format <fmt>` | `mp3` (default, 320 kbps), `m4a`, `flac`, `wav`, `opus`, `aac`, `vorbis`, `alac`, `original` |
-| `--quality best\|worst` | Source selection (default: `best`; forces max encoder quality for lossy formats) |
-| `--bitrate <kbps>` | Explicit lossy bitrate (8-1536) |
-| `--source <list>` | Comma-separated download platforms in priority order (e.g. `--source soundcloud,youtube_music`) |
+| `--quality best\|worst` | Source quality preference (default: `best`; uses max encoder quality for lossy formats) |
+| `--bitrate <kbps>` | Explicit lossy bitrate (`8` to `1536`) |
+| `--source <list>` | Comma-separated download platforms in priority order (e.g. `soundcloud,youtube_music`) |
 | `--downloader <id>` | Restrict to one downloader (`yt-dlp` or `lucida`) |
-| `-j, --jobs <1-16>` | Concurrent downloads (defaults to CPU count, capped at 8) |
-| `--no-enrich` | Skip cross-platform source/metadata enrichment |
-| `--no-fallback` | Stop on first downloader failure |
-| `--timeout <secs>` | Per-track download timeout |
-| `--config <path>` | Load full `ClientConfig` from a JSON file |
+| `-j, --jobs <1-16>` | Concurrent downloads (default: CPU count, capped at `8`) |
+| `--no-enrich` | Skip cross-platform source and ISRC enrichment |
+| `--no-fallback` | Stop after the first failed download attempt |
+| `--timeout <secs>` | Per-track download timeout (default: `300`) |
+| `--config <path>` | Load a `ClientConfig` JSON file for this run |
 
 ### Lyrics
+
 | Flag | Description |
 | --- | --- |
-| `--lyrics-only` | Fetch lyrics without downloading audio (prints LRC to stdout for singles, or saves files with `--lrc` / `--output` / collections) |
-| `--lrc` | Save sidecar `.lrc` (or `.txt`) file next to each downloaded audio file |
+| `--lyrics-only` | Fetch lyrics without downloading audio (prints LRC for singles, saves files with `--lrc`, `--output`, or collections) |
+| `--lrc` | Write a sidecar `.lrc` (or `.txt`) file next to each downloaded audio file |
 | `--no-lyrics` | Disable automatic lyrics embedding |
-| `--lyrics-providers <list>` | Comma-separated priority list (`better_lyrics,lrc_red,lrclib,bini_lyrics,unison,megalobiz` by default, `spicy_lyrics` optional) |
-
-### Source selection and retries
-
-With the default `--quality best`, Tracksy compares matching sources using metadata before conversion. It prefers reported lossless audio, then higher reported audio bitrates. Bitrate is an estimate across different codecs. Sources with unknown quality remain eligible. An explicit `--source` list takes priority. Equal estimates keep the configured order.
-
-A comparison uses at most eight seconds or one fifth of the track timeout, whichever is shorter. Remaining attempts share the time left. A failed or stalled attempt moves to the next compatible source. If all fail, Tracksy waits two seconds and retries one eligible media transfer error once within the same budget. This includes a 403 during media transfer. A persistent refusal still fails. `--no-fallback` allows one transfer attempt. `--no-enrich` limits the candidates to sources already on the track. Use `--json` to see the individual failures and the successful source.
-
-### Naming Templates
-- `--single-template` (default: `{artist} - {title}`)
-- `--collection-template` defaults to `{collection}/{track:02} {artist} - {title}`.
-- `{collection}` selects the folders below. Templates without it control the full relative path.
-- Placeholders: `{artist}`, `{album_artist}`, `{album}`, `{title}`, `{track}` / `{track:02}`, `{year}`, `{ext}`
-
-| Input | Default path below the output directory |
-| --- | --- |
-| Song | `Artist, Guest - Song.mp3` |
-| Album or EP | `Artist - Release/01 Artist - Song.mp3` |
-| Artist, multi-track release | `Artist/Release/01 Artist, Guest - Song.mp3` |
-| Artist, one-off or missing album | `Artist/Artist - Song.mp3` |
-| Playlist | `Playlist/01 Artist - Song.mp3` |
-
-Artist downloads group tracks by release title and restart numbering for each release. When the queue is limited, a lone track with a distinct album title keeps its album folder. Playlists use queue order across all artists. Lyrics use the same paths. An explicit album link keeps its folder even for a one-track release.
+| `--lyrics-providers <list>` | Comma-separated priority list (`better_lyrics,lrc_red,lrclib,bini_lyrics,unison,megalobiz` by default; `spicy_lyrics` opt-in) |
 
 ### Display
-- `--dry-run` previews numbered output paths. Add `--verbose` for source URLs.
-- `--no-progress` keeps one line per result without animation. Redirected output also uses this mode.
-- `--json`: machine-readable JSON output
-- `-q, --quiet`: suppress progress and normal output
-- `-v, --verbose`: show full track/source list, full paths, and untruncated errors
-- `--color auto\|always\|never`
+
+| Flag | Description |
+| --- | --- |
+| `--dry-run` | Preview resolved output paths without downloading (combine with `--verbose` to list source URLs) |
+| `--no-progress` | Plain one-line-per-result output with no animation (automatic when stdout/stderr is redirected) |
+| `--json` | Machine-readable JSON output |
+| `-q, --quiet` | Suppress progress and normal output |
+| `-v, --verbose` | Print full track/source lists, full paths, and untruncated errors |
+| `--color auto\|always\|never` | Control ANSI color output |
+
+---
+
+## Source Selection and Retries
+
+With `--quality best` (default), Tracksy probes compatible sources before downloading and prefers reported lossless audio, then higher reported audio bitrates. Sources with unknown bitrate remain eligible, and an explicit `--source` order always takes priority.
+
+- Metadata probes use at most `8s` or 1/5 of the track timeout (whichever is shorter).
+- A failed or stalled attempt falls back to the next compatible source within the remaining budget.
+- If all routes fail, Tracksy waits `2s` and retries one eligible transient media transfer error (such as HTTP 403/5xx or connection reset) once within the same budget.
+- Pass `--no-fallback` to allow only a single attempt, or `--json` to inspect every attempt and failure.
+
+---
+
+## Naming Templates
+
+| Option | Default |
+| --- | --- |
+| `--single-template` | `{artist} - {title}` |
+| `--collection-template` | `{collection}/{track:02} {artist} - {title}` |
+
+**Available placeholders:** `{collection}`, `{artist}`, `{album_artist}`, `{album}`, `{title}`, `{track}` / `{track:02}` (zero-padded width `1` to `12`), `{year}`, `{ext}`.
+
+| Input Type | Default Relative Path |
+| --- | --- |
+| Single track | `Artist, Guest - Song.mp3` |
+| Album or EP | `Artist - Release/01 Artist - Song.mp3` |
+| Artist (multi-track release) | `Artist/Release/01 Artist, Guest - Song.mp3` |
+| Artist (single / missing album) | `Artist/Artist - Song.mp3` |
+| Playlist | `Playlist/01 Artist - Song.mp3` |
+
+> [!TIP]
+> Artist downloads automatically group tracks by release title and restart track numbering per release. Playlists keep queue order across artists. Sidecar lyrics use the exact same paths.
