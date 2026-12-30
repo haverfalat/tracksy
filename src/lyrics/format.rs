@@ -117,9 +117,29 @@ pub fn from_ttml(provider: LyricsProvider, xml: &str) -> Option<Lyrics> {
 }
 
 fn parse_spans(parent: roxmltree::Node<'_, '_>) -> Vec<LyricsWord> {
-    let mut words = Vec::new();
-    for span in parent.descendants().filter(|n| n.has_tag_name("span")) {
-        let skip = span.attributes().any(|a| {
+    let mut words: Vec<LyricsWord> = Vec::new();
+    let mut saw_space = true;
+    collect_spans(parent, &mut words, &mut saw_space);
+    words
+}
+
+fn collect_spans(
+    node: roxmltree::Node<'_, '_>,
+    words: &mut Vec<LyricsWord>,
+    saw_space: &mut bool,
+) {
+    for child in node.children() {
+        if child.is_text() {
+            if child.text().is_some_and(|t| t.chars().any(char::is_whitespace)) {
+                *saw_space = true;
+            }
+            continue;
+        }
+        if !child.has_tag_name("span") {
+            collect_spans(child, words, saw_space);
+            continue;
+        }
+        let skip = child.attributes().any(|a| {
             matches!(a.value(), "x-bg" | "x-roman" | "x-translation")
                 || a.value().contains("x-bg")
                 || a.value().contains("x-roman")
@@ -129,22 +149,32 @@ fn parse_spans(parent: roxmltree::Node<'_, '_>) -> Vec<LyricsWord> {
             continue;
         }
         let (Some(start_ms), Some(end_ms)) = (
-            span.attribute("begin").and_then(parse_ttml_time),
-            span.attribute("end").and_then(parse_ttml_time),
+            child.attribute("begin").and_then(parse_ttml_time),
+            child.attribute("end").and_then(parse_ttml_time),
         ) else {
+            collect_spans(child, words, saw_space);
             continue;
         };
-        let text = node_text(span);
-        let text = text.trim();
+        let raw = node_text(child);
+        let leading_space = raw.chars().next().is_some_and(char::is_whitespace);
+        let trailing_space = raw.chars().last().is_some_and(char::is_whitespace);
+        let text = raw.trim();
         if !text.is_empty() {
-            words.push(LyricsWord {
-                start_ms,
-                end_ms,
-                text: text.to_owned(),
-            });
+            if !*saw_space && !leading_space && let Some(last) = words.last_mut() {
+                last.text.push_str(text);
+                last.end_ms = end_ms;
+            } else {
+                words.push(LyricsWord {
+                    start_ms,
+                    end_ms,
+                    text: text.to_owned(),
+                });
+            }
+            *saw_space = trailing_space;
+        } else if leading_space || trailing_space {
+            *saw_space = true;
         }
     }
-    words
 }
 
 fn node_text(node: roxmltree::Node<'_, '_>) -> String {
@@ -211,5 +241,16 @@ mod tests {
         assert_eq!(lyrics.lines[0].text, "Hello world");
         assert_eq!(lyrics.lines[0].words.len(), 2);
         assert_eq!(lyrics.lines[0].words[0].start_ms, 1000);
+    }
+
+    #[test]
+    fn merges_adjacent_syllable_spans_without_whitespace() {
+        let xml = r#"<tt><body><div><p begin="00:01.000" end="00:02.000"><span begin="00:01.000" end="00:01.200">long</span> <span begin="00:01.200" end="00:01.400">e</span><span begin="00:01.400" end="00:01.900">nough</span></p></div></body></tt>"#;
+        let lyrics = from_ttml(LyricsProvider::BetterLyrics, xml).unwrap();
+        assert_eq!(lyrics.lines[0].text, "long enough");
+        assert_eq!(lyrics.lines[0].words.len(), 2);
+        assert_eq!(lyrics.lines[0].words[1].text, "enough");
+        assert_eq!(lyrics.lines[0].words[1].start_ms, 1200);
+        assert_eq!(lyrics.lines[0].words[1].end_ms, 1900);
     }
 }
