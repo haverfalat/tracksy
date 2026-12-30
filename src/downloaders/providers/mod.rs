@@ -1,2 +1,2 @@
-pub(super) mod lucida;
-pub(super) mod yt_dlp;
+pub(crate) mod lucida;
+pub(crate) mod yt_dlp;

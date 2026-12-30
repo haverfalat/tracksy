@@ -6,7 +6,7 @@ mod options;
 mod output;
 mod process;
 mod progress;
-mod providers;
+pub(crate) mod providers;
 mod registry;
 mod validation;
 
@@ -24,10 +24,26 @@ use crate::{Source, SourcePlatform};
 use futures::future::BoxFuture;
 use std::path::Path;
 
+/// Source audio before conversion. A bitrate is an estimate, not the output encoder setting.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum SourceQuality {
+    LossyKbps(u32),
+    Lossless,
+}
+
 /// Implement this trait to register another Rust downloader.
 /// Write one completed audio file within the supplied staging directory.
 pub trait DownloadProvider: Send + Sync {
     fn info(&self) -> DownloaderInfo;
+
+    /// Optional metadata-only probe. Unknown quality never disqualifies a source.
+    fn source_quality<'a>(
+        &'a self,
+        _source: &'a Source,
+        _options: &'a DownloadOptions,
+    ) -> BoxFuture<'a, Option<SourceQuality>> {
+        Box::pin(async { None })
+    }
     fn download<'a>(
         &'a self,
         source: &'a Source,

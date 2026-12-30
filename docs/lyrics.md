@@ -15,7 +15,26 @@ Benchmarked directly against mainstream and indie/Hungarian tracks:
 | 5 | `unison` | `unison.boidu.dev` | ~440-820 ms | Word-timed TTML / LRC | Community-curated richsync |
 | 6 | `megalobiz` | `api.megalobiz.com/api/public/v1` | ~580-875 ms | Line-synced LRC | Official free public API (30 req/min no key) |
 
-> **Authenticated providers (noted, not enabled by default):** Apple Music AMP API, Spotify Color Lyrics, Deezer Pipe GraphQL, Musixmatch API, Genius official API, and SpicyLyrics (`developers.spicylyrics.org`) all require API keys or user tokens.
+## Spicy Lyrics
+
+Select `spicy_lyrics` in `lyrics.providers` and supply a developer key from the [developer portal](https://developers.spicylyrics.org/docs). Keep it in a trusted process. In PowerShell 7, enter the key privately for the current session.
+
+```powershell
+$env:SPICY_LYRICS_SECRET_KEY = Read-Host "Spicy Lyrics secret key" -MaskInput
+tracksy config setup --spicy-lyrics
+tracksy config check
+tracksy "spotify:track:3D8NPb3UjTzQsomY6EuhOU" --lyrics-only --lyrics-providers spicy_lyrics
+```
+
+If you already have settings, skip setup and run `tracksy config set lyrics.providers spicy_lyrics,lrclib` to replace the priority list. Selecting only `spicy_lyrics` for a single call makes developer key errors visible even if another provider would succeed.
+
+The provider uses `spotifyId`, `isrc`, or `appleMusicId` in that order. Without a usable ID it searches by title and artist and accepts only an exact match. Static, line and syllable responses map to plain, line and word sync.
+
+Spicy Lyrics is opt-in. The standard [API terms](https://developers.spicylyrics.org/terms) prohibit export. Only select this provider for saving or exporting when your permission covers that use.
+
+Tracksy embeds synced lyrics as LRC and unsynced lyrics as plain text in supported audio formats. Add `--lrc` to also write a matching `.lrc` or `.txt` file. Use `--lyrics-only --lrc` to save just the lyrics. This works for individual tracks and collections. In Node.js and Python, `lyrics.embed` and `lyrics.saveLrc` control the same behavior.
+
+In your application, display the returned `attribution` alongside the lyrics. Show **Apple Music** for `apple_music` or **Spicy Lyrics** for `spicy_lyrics`. Link the uploader and maker usernames to their returned URLs when present. Follow the [attribution guide](https://developers.spicylyrics.org/docs/attribution). See [Node.js](javascript.md#spicy-lyrics), [Python](python.md#spicy-lyrics) and [Rust](rust.md#spicy-lyrics) for configuration.
 
 ## CLI Usage
 

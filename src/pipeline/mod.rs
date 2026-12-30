@@ -1,8 +1,9 @@
 mod collection;
 mod file_metadata;
 mod files;
+mod layout;
 mod naming;
-mod picture;
+pub use layout::OutputPlan;
 mod query;
 mod selection;
 mod tags;
@@ -43,6 +44,15 @@ impl Tracksy {
         download_collection(self, tracks, collection, options).await
     }
 
+    pub async fn download_resolved(
+        &self,
+        resolved: &Resolved,
+        options: &CollectionOptions,
+    ) -> CollectionSummary {
+        let plans = options.naming.plan(resolved);
+        collection::download_planned(self, resolved.tracks.clone(), plans, options).await
+    }
+
     pub async fn run(&self, request: &RunRequest) -> Result<RunResult, Error> {
         let resolved = self.resolve_query(&request.resolve).await?;
         if resolved.tracks.is_empty() {
@@ -50,10 +60,7 @@ impl Tracksy {
                 "the provider returned no tracks for this input".into(),
             ));
         }
-        let collection = resolved.kind != crate::resolve::ResourceKind::Track;
-        let summary = self
-            .download_collection(resolved.tracks.clone(), collection, &request.options)
-            .await;
+        let summary = self.download_resolved(&resolved, &request.options).await;
         Ok(RunResult { resolved, summary })
     }
 }

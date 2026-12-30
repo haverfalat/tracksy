@@ -1,42 +1,43 @@
 use super::{Result, args::Args};
-use tracksy::{
-    ClientConfig, SourcePlatform, Tracksy,
-    config::default_downloaders,
-    downloaders::DownloaderConfig,
-};
+use serde::de::DeserializeOwned;
+use tracksy::{Tracksy, config::default_downloaders, downloaders::DownloaderConfig};
 
-pub async fn load(args: &Args) -> Result<Tracksy> {
-    let mut config: ClientConfig = match &args.config {
-        Some(path) => serde_json::from_slice(&tokio::fs::read(path).await?)?,
-        None => {
-            let mut config = ClientConfig::default();
-            config.download.directory = ".".into();
-            config
-        }
-    };
+pub fn load(args: &Args) -> Result<Tracksy> {
+    let mut config = super::settings::load(args.config.as_deref())?;
+    if let Ok(secret_key) = std::env::var("SPICY_LYRICS_SECRET_KEY") {
+        config.lyrics.spicy_lyrics = Some(tracksy::lyrics::SpicyLyricsConfig { secret_key });
+    }
     if let Some(country) = &args.search.country {
         config.country = country.clone();
     }
     if let Some(seconds) = args.search.search_timeout {
         config.search_timeout_ms = seconds * 1000;
     }
-    config.search_limit = args.search.limit;
-    config.jobs = usize::from(args.jobs);
+    if let Some(limit) = args.search.limit {
+        config.search_limit = limit;
+    }
+    if let Some(jobs) = args.jobs {
+        config.jobs = jobs.into();
+    }
     if args.download.no_enrich {
         config.enrich = false;
     }
     if let Some(names) = &args.search.providers {
-        config.providers = Some(parse_platforms(names)?);
+        config.providers = Some(parse_list(names)?);
     }
     if let Some(names) = &args.download.source {
-        let sources = parse_platforms(names)?;
-        if sources.len() == 1 {
-            config.download.source = Some(sources[0]);
-        }
+        let sources = parse_list(names)?;
+        config.download.source = match sources.as_slice() {
+            [only] => Some(*only),
+            _ => None,
+        };
         config.sources = Some(sources);
     }
     if args.download.yt_dlp.is_some() || args.download.lucida.is_some() {
-        let mut downloaders = config.downloaders.take().unwrap_or_else(default_downloaders);
+        let mut downloaders = config
+            .downloaders
+            .take()
+            .unwrap_or_else(default_downloaders);
         for downloader in &mut downloaders {
             match downloader {
                 DownloaderConfig::YtDlp { options, .. } => {
@@ -58,10 +59,10 @@ pub async fn load(args: &Args) -> Result<Tracksy> {
         options.directory = path.clone();
     }
     if let Some(format) = &args.download.format {
-        options.format = serde_json::from_value(format.clone().into())?;
+        options.format = parse_enum(format)?;
     }
     if let Some(quality) = &args.download.quality {
-        options.quality = serde_json::from_value(quality.clone().into())?;
+        options.quality = parse_enum(quality)?;
     }
     if let Some(bitrate) = args.download.bitrate {
         options.bitrate_kbps = Some(bitrate);
@@ -88,19 +89,15 @@ pub async fn load(args: &Args) -> Result<Tracksy> {
         config.lyrics.save_lrc = true;
     }
     if let Some(names) = &args.download.lyrics_providers {
-        config.lyrics.providers = Some(
-            names
-                .iter()
-                .map(|name| Ok(serde_json::from_value(name.trim().to_owned().into())?))
-                .collect::<Result<Vec<_>>>()?,
-        );
+        config.lyrics.providers = Some(parse_list(names)?);
     }
     Ok(Tracksy::from_config(config)?)
 }
 
-fn parse_platforms(names: &[String]) -> Result<Vec<SourcePlatform>> {
-    names
-        .iter()
-        .map(|name| Ok(serde_json::from_value(name.trim().to_owned().into())?))
-        .collect()
+fn parse_enum<T: DeserializeOwned>(raw: &str) -> Result<T> {
+    Ok(serde_json::from_value(raw.trim().into())?)
+}
+
+fn parse_list<T: DeserializeOwned>(names: &[String]) -> Result<Vec<T>> {
+    names.iter().map(|name| parse_enum(name)).collect()
 }

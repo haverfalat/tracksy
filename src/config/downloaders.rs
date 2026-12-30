@@ -1,15 +1,7 @@
+use crate::downloaders::providers::{lucida::Lucida, yt_dlp::YtDlp};
 use crate::downloaders::{DownloaderConfig, LucidaConfig, YtDlpConfig};
 use crate::{Error, SourcePlatform};
 use std::path::PathBuf;
-
-const LUCIDA_SOURCES: &[SourcePlatform] = &[
-    SourcePlatform::Qobuz,
-    SourcePlatform::Tidal,
-    SourcePlatform::AmazonMusic,
-    SourcePlatform::Soundcloud,
-];
-
-const YT_DLP_SOURCES: &[SourcePlatform] = &[SourcePlatform::YoutubeMusic, SourcePlatform::Soundcloud];
 
 pub fn default_downloaders() -> Vec<DownloaderConfig> {
     let local = PathBuf::from(".tools/bin/lucida");
@@ -81,7 +73,7 @@ fn filter_downloader(
             id,
             sources,
             options,
-        } => filter_sources(sources, requested, LUCIDA_SOURCES).map(|filtered| {
+        } => filter_sources(sources, requested, Lucida::SUPPORTED_SOURCES).map(|filtered| {
             DownloaderConfig::Lucida {
                 id,
                 sources: Some(filtered),
@@ -92,7 +84,7 @@ fn filter_downloader(
             id,
             sources,
             options,
-        } => filter_sources(sources, requested, YT_DLP_SOURCES).map(|filtered| {
+        } => filter_sources(sources, requested, YtDlp::SUPPORTED_SOURCES).map(|filtered| {
             DownloaderConfig::YtDlp {
                 id,
                 sources: Some(filtered),

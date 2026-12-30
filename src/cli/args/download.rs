@@ -39,7 +39,7 @@ pub struct DownloadArgs {
     /// Path template for single tracks (for example "{artist} - {title}")
     #[arg(long)]
     pub single_template: Option<String>,
-    /// Path template for albums and EPs with more than one track (for example "{album_artist}/{album}/{track:02} {title}")
+    /// Path template for albums, EPs, artists and playlists (for example "{album_artist}/{album}/{track:02} {title}")
     #[arg(long)]
     pub collection_template: Option<String>,
     /// Disable automatic lyrics embedding into downloaded audio files

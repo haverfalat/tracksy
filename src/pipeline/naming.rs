@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 pub const DEFAULT_SINGLE: &str = "{artist} - {title}";
-pub const DEFAULT_COLLECTION: &str = "{album_artist} - {album}/{track:02} {artist} - {title}";
+pub const DEFAULT_COLLECTION: &str = "{collection}/{track:02} {artist} - {title}";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
@@ -21,6 +21,7 @@ impl Default for Naming {
 }
 
 pub struct Fields<'a> {
+    pub collection: &'a str,
     pub artist: &'a str,
     pub album_artist: &'a str,
     pub album: Option<&'a str>,
@@ -38,7 +39,7 @@ fn invalid(character: char) -> bool {
     }
 }
 
-fn safe(value: &str) -> String {
+pub(super) fn safe(value: &str) -> String {
     value
         .chars()
         .map(|c| if invalid(c) { '_' } else { c })
@@ -53,6 +54,7 @@ fn expand(token: &str, fields: &Fields) -> Result<String, String> {
         .split_once(':')
         .map_or((token, None), |(name, spec)| (name, Some(spec)));
     Ok(match name {
+        "collection" => fields.collection.to_owned(),
         "artist" => safe(fields.artist),
         "album_artist" => safe(fields.album_artist),
         "album" => fields.album.map(safe).unwrap_or_default(),
@@ -123,17 +125,19 @@ pub fn render(template: &str, fields: &Fields) -> Result<PathBuf, String> {
     }) {
         return Err("template must produce a relative path".into());
     }
-    let Some((name, directories)) = segments.split_last() else {
+    let Some(mut name) = segments.pop() else {
         return Err("template produced an empty path".into());
     };
     let mut path = PathBuf::new();
-    for directory in directories {
+    for directory in segments {
         path.push(directory);
     }
-    let mut name = name.clone();
     if !fields.ext.is_empty() {
         let suffix = format!(".{}", safe(fields.ext));
-        if !name.to_lowercase().ends_with(&suffix.to_lowercase()) {
+        let has_suffix = name.len() >= suffix.len()
+            && name.is_char_boundary(name.len() - suffix.len())
+            && name[name.len() - suffix.len()..].eq_ignore_ascii_case(&suffix);
+        if !has_suffix {
             name.push_str(&suffix);
         }
     }
@@ -145,6 +149,7 @@ pub fn validate(template: &str) -> Result<(), String> {
     render(
         template,
         &Fields {
+            collection: "Collection",
             artist: "Artist",
             album_artist: "Artist",
             album: Some("Album"),

@@ -9,23 +9,31 @@ pub(super) fn compact(text: &str) -> String {
         .collect()
 }
 
-pub(super) fn ranked(query: &str, mut items: Vec<Item>) -> Vec<Item> {
-    items.retain(|item| score(query, item) > 0);
-    items.sort_by_key(|item| std::cmp::Reverse(score(query, item)));
-    items
-}
-
-fn score(query: &str, item: &Item) -> usize {
+pub(super) fn ranked(query: &str, items: Vec<Item>) -> Vec<Item> {
     let query_flat = compact(query);
-    let title = compact(&item.title);
-    let combined = compact(&format!("{} {}", item.artists.join(" "), item.title));
     let tokens: Vec<_> = query
         .split_whitespace()
         .map(compact)
         .filter(|s| !s.is_empty())
         .collect();
-    if tokens.is_empty() || title.is_empty() || !tokens.iter().all(|token| combined.contains(token))
-    {
+    if tokens.is_empty() {
+        return Vec::new();
+    }
+    let mut scored: Vec<_> = items
+        .into_iter()
+        .filter_map(|item| {
+            let s = score(&query_flat, &tokens, &item);
+            (s > 0).then_some((s, item))
+        })
+        .collect();
+    scored.sort_by_key(|(s, _)| std::cmp::Reverse(*s));
+    scored.into_iter().map(|(_, item)| item).collect()
+}
+
+fn score(query_flat: &str, tokens: &[String], item: &Item) -> usize {
+    let title = compact(&item.title);
+    let combined = compact(&format!("{} {}", item.artists.join(" "), item.title));
+    if title.is_empty() || !tokens.iter().all(|token| combined.contains(token)) {
         return 0;
     }
     let exact_title = query_flat.contains(&title);

@@ -1,12 +1,12 @@
 [package]
 name = "tracksy"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 description = "Credential-free music catalog search"
 
 [features]
 default = ["cli"]
-cli = ["dep:clap", "dep:indicatif", "dep:console", "tokio/macros", "tokio/rt-multi-thread", "tokio/signal"]
+cli = ["dep:dirs", "dep:clap", "dep:indicatif", "dep:console", "tokio/macros", "tokio/rt-multi-thread", "tokio/signal"]
 
 [[bin]]
 name = "tracksy"
@@ -25,9 +25,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tempfile = "3"
-base64 = "0.22"
 
 tokio = { version = "1", features = ["sync", "time", "process", "fs", "io-util", "rt", "macros"] }
+dirs = { version = "6", optional = true }
+roxmltree = "0.21.3"
+lrc = "0.2.0"
+lofty = "0.26.0"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
@@ -35,7 +38,3 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
 [workspace]
 members = ["bindings/node", "bindings/python"]
 resolver = "3"
-
-# Keep the native addon's symbol table aligned for the macOS loader.
-[profile.release.package.tracksy-node]
-strip = "none"

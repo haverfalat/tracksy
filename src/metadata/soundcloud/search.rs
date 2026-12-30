@@ -1,4 +1,5 @@
 use super::{Soundcloud, parse};
+use crate::metadata::json::get_json;
 use crate::{Error, Item, Kind};
 use serde_json::Value;
 
@@ -12,7 +13,9 @@ impl Soundcloud {
     ) -> Result<Vec<Item>, Error> {
         let mut url = reqwest::Url::parse("https://api-v2.soundcloud.com/search/tracks")
             .map_err(|_| Error::InvalidResponse)?;
-        url.query_pairs_mut().append_pair("q", query);
+        url.query_pairs_mut()
+            .append_pair("q", query)
+            .append_pair("limit", &limit.min(200).to_string());
         let rows = self.paginate(http, url.to_string(), Some(limit)).await?;
         Ok(rows
             .iter()
@@ -33,18 +36,15 @@ impl Soundcloud {
         } else {
             "albums"
         };
-        let data: Value = http
-            .get(format!("https://api-v2.soundcloud.com/search/{path}"))
-            .query(&[
-                ("q", query),
-                ("limit", &limit.to_string()),
-                ("client_id", id),
-            ])
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
+        let data: Value = get_json(
+            http.get(format!("https://api-v2.soundcloud.com/search/{path}"))
+                .query(&[
+                    ("q", query),
+                    ("limit", &limit.to_string()),
+                    ("client_id", id),
+                ]),
+        )
+        .await?;
         data["collection"]
             .as_array()
             .ok_or(Error::InvalidResponse)?

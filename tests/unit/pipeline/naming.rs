@@ -2,6 +2,7 @@ use super::*;
 
 fn fields<'a>(artist: &'a str, album: Option<&'a str>, title: &'a str) -> Fields<'a> {
     Fields {
+        collection: "Collection",
         artist,
         album_artist: artist,
         album,
@@ -15,22 +16,20 @@ fn fields<'a>(artist: &'a str, album: Option<&'a str>, title: &'a str) -> Fields
 #[test]
 fn renders_single_and_collection_templates() {
     let single = render(DEFAULT_SINGLE, &fields("PTSD KFT", None, "I <3 HATERS")).unwrap();
-    assert_eq!(single, PathBuf::from("PTSD KFT - I <3 HATERS.m4a"));
-
-    let collection = render(
-        DEFAULT_COLLECTION,
-        &fields("PTSD KFT", Some("HELLT ISZOK -> NEM SPÉZEK"), "HELL"),
-    )
-    .unwrap();
-    assert_eq!(
-        collection,
-        PathBuf::from("PTSD KFT - HELLT ISZOK -> NEM SPÉZEK/01 PTSD KFT - HELL.m4a")
-    );
+    let expected = if cfg!(windows) {
+        "PTSD KFT - I _3 HATERS.m4a"
+    } else {
+        "PTSD KFT - I <3 HATERS.m4a"
+    };
+    assert_eq!(single, PathBuf::from(expected));
+    let collection = render(DEFAULT_COLLECTION, &fields("Artist", Some("Album"), "Song")).unwrap();
+    assert_eq!(collection, PathBuf::from("Collection/01 Artist - Song.m4a"));
 }
 
 #[test]
 fn renders_custom_templates_and_drops_empty_segments() {
     let fields = Fields {
+        collection: "Collection",
         artist: "ászka, spnlmnk",
         album_artist: "ászka",
         album: Some("Panaxia"),

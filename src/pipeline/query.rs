@@ -52,7 +52,7 @@ pub async fn resolve_query(client: &Tracksy, request: &ResolveRequest) -> Result
         return Err(Error::Resolve("pick must be positive".into()));
     }
     if request.max_tracks == Some(0) {
-        return Err(Error::Resolve("max_tracks must be positive".into()));
+        return Err(Error::Resolve("maxTracks must be positive".into()));
     }
     if input.starts_with("https://")
         || input.starts_with("http://")
@@ -112,16 +112,11 @@ pub async fn resolve_query(client: &Tracksy, request: &ResolveRequest) -> Result
         .sources
         .iter()
         .find(|source| {
-            matches!(
-                source.provider,
-                SourcePlatform::Deezer | SourcePlatform::Spotify
-            )
+            crate::resolve::Link::parse(&source.url)
+                .is_ok_and(|link| link.kind == ResourceKind::Album)
         })
         .ok_or_else(|| {
-            Error::Resolve(
-                "the selected album has no supported collection resolver; use a Spotify or Deezer album link"
-                    .into(),
-            )
+            Error::Resolve("the selected album has no supported collection link".into())
         })?;
     client.resolve_link(&source.url, request.max_tracks).await
 }

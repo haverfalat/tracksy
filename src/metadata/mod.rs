@@ -2,7 +2,8 @@ use unicode_normalization::UnicodeNormalization;
 
 pub(crate) mod deezer;
 pub(crate) mod itunes;
-mod json;
+pub(crate) mod json;
+pub(crate) mod musicbrainz;
 pub(crate) mod soundcloud;
 pub(crate) mod spotify;
 pub(crate) mod youtube;
@@ -13,6 +14,7 @@ pub const SUPPORTED: &[crate::SourcePlatform] = &[
     crate::SourcePlatform::Soundcloud,
     crate::SourcePlatform::YoutubeMusic,
     crate::SourcePlatform::Spotify,
+    crate::SourcePlatform::Musicbrainz,
 ];
 
 /// Case-, whitespace-, and diacritic-insensitive key used to match artist names across

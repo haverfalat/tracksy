@@ -10,10 +10,7 @@ pub(super) async fn resolve(
 ) -> Result<Resolved, Error> {
     match link.kind {
         ResourceKind::Track => resolve_track(http, link).await,
-        ResourceKind::Album => resolve_playlist(http, link, max_tracks).await,
-        ResourceKind::Artist => Err(Error::Resolve(
-            "YouTube artist links are not supported".into(),
-        )),
+        _ => resolve_playlist(http, link, max_tracks).await,
     }
 }
 
@@ -49,21 +46,52 @@ async fn resolve_playlist(
     link: &Link,
     max_tracks: Option<usize>,
 ) -> Result<Resolved, Error> {
-    let url = format!("https://www.youtube.com/playlist?list={}", link.id);
-    let (title, _, _) = crate::metadata::youtube::oembed(http, &url)
-        .await
-        .unwrap_or((link.id.clone(), None, None));
-    let (mut tracks, limited) =
-        crate::metadata::youtube::playlist(http, &link.id, max_tracks, COUNTRY).await?;
+    let artist = link.kind == ResourceKind::Artist;
+    let id = if link.id.starts_with('@') {
+        let html = http
+            .get(format!("https://www.youtube.com/{}", link.id))
+            .send()
+            .await?
+            .error_for_status()?
+            .text()
+            .await?;
+        html.split_once(r#""externalId":""#)
+            .and_then(|(_, s)| s.split('"').next())
+            .filter(|id| id.starts_with("UC"))
+            .ok_or_else(|| Error::Resolve("YouTube handle has no public channel".into()))?
+            .to_owned()
+    } else {
+        link.id.clone()
+    };
+    let (title, mut tracks, limited) =
+        crate::metadata::youtube::playlist(http, &id, max_tracks, COUNTRY, artist).await?;
     if tracks.is_empty() {
-        return Err(Error::Resolve("YouTube playlist has no tracks".into()));
+        return Err(Error::Resolve(
+            "YouTube Music collection has no public songs".into(),
+        ));
     }
-    for track in &mut tracks {
-        track.album = Some(title.clone());
+    let album_title = tracks
+        .first()
+        .filter(|_| link.kind == ResourceKind::Album)
+        .and_then(|track| track.album.clone());
+    let title = match title.or(album_title) {
+        Some(name) => name,
+        None => {
+            let url = format!("https://www.youtube.com/playlist?list={id}");
+            crate::metadata::youtube::oembed(http, &url)
+                .await
+                .map(|(title, _, _)| title)
+                .unwrap_or_else(|_| link.id.clone())
+        }
+    };
+    if link.kind == ResourceKind::Album && title != link.id {
+        for track in &mut tracks {
+            track.album = Some(title.clone());
+        }
     }
     Ok(Resolved {
         title,
-        kind: ResourceKind::Album,
+        kind: link.kind,
         tracks,
         limited,
     })

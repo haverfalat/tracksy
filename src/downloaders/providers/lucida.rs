@@ -13,6 +13,13 @@ pub(crate) struct Lucida {
 }
 
 impl Lucida {
+    pub(crate) const SUPPORTED_SOURCES: &[SourcePlatform] = &[
+        SourcePlatform::Qobuz,
+        SourcePlatform::Tidal,
+        SourcePlatform::AmazonMusic,
+        SourcePlatform::Soundcloud,
+    ];
+
     pub(crate) fn new(
         id: String,
         sources: Option<Vec<SourcePlatform>>,
@@ -26,15 +33,7 @@ impl Lucida {
                 "Lucida requires an executable, country, and positive trackWorkers".into(),
             ));
         }
-        let sources = configured_sources(
-            sources,
-            &[
-                SourcePlatform::Qobuz,
-                SourcePlatform::Tidal,
-                SourcePlatform::AmazonMusic,
-                SourcePlatform::Soundcloud,
-            ],
-        )?;
+        let sources = configured_sources(sources, Self::SUPPORTED_SOURCES)?;
         Ok(Self {
             info: DownloaderInfo {
                 id,

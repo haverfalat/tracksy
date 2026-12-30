@@ -10,9 +10,13 @@ async fn main() -> std::process::ExitCode {
         }
     };
     match result {
-        Ok(()) => std::process::ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
-            eprintln!("{} {}", console::style("ERROR").red().bold(), error);
+            eprintln!(
+                "{}  {}",
+                console::style("   ERROR").for_stderr().red().bold(),
+                error
+            );
             std::process::ExitCode::FAILURE
         }
     }

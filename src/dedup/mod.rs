@@ -6,34 +6,39 @@ pub(crate) use matching::same_recording_loose;
 use crate::Item;
 use matching::same_recording;
 
+/// Merge missing sources and recording metadata from `src` into `dst`.
+pub(crate) fn merge_metadata(dst: &mut Item, src: Item) {
+    for source in src.sources {
+        if !dst.sources.contains(&source) {
+            dst.sources.push(source);
+        }
+    }
+    if dst.album.is_none() {
+        dst.album = src.album;
+    }
+    if dst.isrc.is_none() {
+        dst.isrc = src.isrc;
+    }
+    if dst.release_date.is_none() {
+        dst.release_date = src.release_date;
+    }
+    if dst.artwork_url.is_none() {
+        dst.artwork_url = src.artwork_url;
+    }
+    if dst.duration_ms.is_none() {
+        dst.duration_ms = src.duration_ms;
+    }
+}
+
 pub fn deduplicate(items: Vec<Item>) -> Vec<Item> {
     let mut result: Vec<Item> = Vec::new();
     for mut item in items {
         normalize::clean(&mut item);
         if let Some(existing) = result.iter_mut().find(|other| same_recording(other, &item)) {
-            for source in item.sources {
-                if !existing.sources.contains(&source) {
-                    existing.sources.push(source);
-                }
+            for artist in std::mem::take(&mut item.artists) {
+                normalize::push_unique_artist(&mut existing.artists, artist);
             }
-            for artist in item.artists {
-                if !existing
-                    .artists
-                    .iter()
-                    .any(|name| normalize::text(name) == normalize::text(&artist))
-                {
-                    existing.artists.push(artist);
-                }
-            }
-            if existing.isrc.is_none() {
-                existing.isrc = item.isrc;
-            }
-            if existing.release_date.is_none() {
-                existing.release_date = item.release_date;
-            }
-            if existing.album.is_none() {
-                existing.album = item.album;
-            }
+            merge_metadata(existing, item);
         } else {
             result.push(item);
         }

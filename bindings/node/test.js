@@ -37,3 +37,16 @@ test("validates the client time budget", () => {
   }
   assert.ok(new Tracksy({ timeoutMs: 8000 }));
 });
+
+test("Spicy Lyrics is opt-in and keeps the key out of snapshots", async () => {
+  const configured = new Tracksy({
+    lyrics: { providers: ["spicy_lyrics"], spicyLyrics: { secretKey: "test-secret" } },
+  });
+  assert.ok(configured.lyricsProviders().includes("spicy_lyrics"));
+  assert.deepEqual(configured.config().lyrics.providers, ["spicy_lyrics"]);
+  assert.ok(!JSON.stringify(configured.config()).includes("test-secret"));
+  await assert.rejects(
+    new Tracksy().lyrics({ spotifyId: "3D8NPb3UjTzQsomY6EuhOU" }, { providers: ["spicy_lyrics"] }),
+    /developer key/,
+  );
+});

@@ -1,7 +1,9 @@
 use super::{Link, Resolved, ResourceKind};
+use crate::metadata::json::string;
 use crate::metadata::soundcloud::{Soundcloud, parse};
 use crate::{Error, Kind};
 use serde_json::Value;
+use std::collections::HashMap;
 
 pub(super) async fn resolve(
     http: &reqwest::Client,
@@ -13,6 +15,23 @@ pub(super) async fn resolve(
     // Tracking parameters such as ?in= and ?si= are not part of the resource identity.
     url.set_query(None);
     let data = soundcloud.resolve_url(http, url.as_str()).await?;
+    if data["kind"] == "user" {
+        let id = data["id"].as_u64().ok_or(Error::InvalidResponse)?;
+        let title = data["username"]
+            .as_str()
+            .ok_or(Error::InvalidResponse)?
+            .to_owned();
+        let mut tracks = soundcloud
+            .user_tracks(http, id, limit.map(|n| n.saturating_add(1)))
+            .await?;
+        let limited = super::truncate_tracks(&mut tracks, limit);
+        return Ok(Resolved {
+            title,
+            kind: ResourceKind::Artist,
+            limited,
+            tracks,
+        });
+    }
     from_data(http, soundcloud, &data, limit).await
 }
 
@@ -23,11 +42,7 @@ pub(super) async fn from_data(
     data: &Value,
     limit: Option<usize>,
 ) -> Result<Resolved, Error> {
-    let title = data["title"]
-        .as_str()
-        .filter(|title| !title.is_empty())
-        .ok_or(Error::InvalidResponse)?
-        .to_owned();
+    let title = string(data, "/title").ok_or(Error::InvalidResponse)?;
     match data["kind"].as_str() {
         Some("track") => Ok(Resolved {
             title,
@@ -36,43 +51,60 @@ pub(super) async fn from_data(
             limited: false,
         }),
         Some("playlist" | "system-playlist") => {
-            let mut rows = data["tracks"]
-                .as_array()
-                .ok_or(Error::InvalidResponse)?
-                .clone();
+            let playlist = data["is_album"] == false
+                && !matches!(
+                    data["set_type"].as_str(),
+                    Some("album" | "ep" | "single" | "compilation")
+                );
+            let rows = data["tracks"].as_array().ok_or(Error::InvalidResponse)?;
             // Playlist resolution can return shallow entries for later tracks.
             let shallow: Vec<u64> = rows
                 .iter()
                 .filter(|row| row["title"].as_str().is_none())
                 .filter_map(|row| row["id"].as_u64())
                 .collect();
-            if !shallow.is_empty() {
-                let fetched = soundcloud.tracks(http, &shallow).await?;
-                for row in &mut rows {
-                    if row["title"].as_str().is_none()
-                        && let Some(id) = row["id"].as_u64()
-                        && let Some(full) = fetched
-                            .iter()
-                            .find(|track| track["id"].as_u64() == Some(id))
-                    {
-                        *row = full.clone();
-                    }
-                }
-            }
+            let hydrated: HashMap<u64, Value> = if shallow.is_empty() {
+                HashMap::new()
+            } else {
+                soundcloud
+                    .tracks(http, &shallow)
+                    .await?
+                    .into_iter()
+                    .filter_map(|track| Some((track["id"].as_u64()?, track)))
+                    .collect()
+            };
             let mut tracks = Vec::new();
-            for row in &rows {
+            let mut limited = false;
+            for row in rows {
+                let row = if row["title"].as_str().is_none()
+                    && let Some(id) = row["id"].as_u64()
+                    && let Some(full) = hydrated.get(&id)
+                {
+                    full
+                } else {
+                    row
+                };
                 // Sets may reference unavailable or deleted tracks; skip those rows.
-                if let Ok(track) = parse(row, Kind::Track, Some(&title), None) {
+                if let Ok(track) = parse(
+                    row,
+                    Kind::Track,
+                    (!playlist).then_some(title.as_str()),
+                    None,
+                ) {
+                    if limit.is_some_and(|cap| tracks.len() >= cap) {
+                        limited = true;
+                        break;
+                    }
                     tracks.push(track);
                 }
-                if limit.is_some_and(|limit| tracks.len() >= limit) {
-                    break;
-                }
             }
-            let limited = limit.is_some_and(|limit| tracks.len() >= limit);
             Ok(Resolved {
                 title,
-                kind: ResourceKind::Album,
+                kind: if playlist {
+                    ResourceKind::Playlist
+                } else {
+                    ResourceKind::Album
+                },
                 tracks,
                 limited,
             })

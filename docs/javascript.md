@@ -23,7 +23,7 @@ const client = new Tracksy({
   enrich: true,
   naming: {
     single: "{artist} - {title}",
-    collection: "{album_artist} - {album}/{track:02} {artist} - {title}",
+    collection: "{collection}/{track:02} {artist} - {title}",
   },
   download: {
     directory: "./music",
@@ -43,12 +43,27 @@ const client = new Tracksy({
 
 All fields are optional. `new Tracksy()` works with sensible defaults (`yt-dlp` registered automatically, `mp3` 320 kbps, best quality, all metadata providers, all 6 no-auth lyrics providers, lyrics auto-embedding enabled).
 
+## Spicy Lyrics
+
+Configure the client in code. The package ignores CLI settings and omits the secret from configuration snapshots. Use a server key only in a trusted process. Display results with [the required attribution](lyrics.md#spicy-lyrics).
+
+```js
+import { Tracksy } from "tracksy";
+
+const secretKey = process.env.SPICY_LYRICS_SECRET_KEY;
+if (!secretKey) throw new Error("Missing Spicy Lyrics key");
+const client = new Tracksy({
+  lyrics: { providers: ["spicy_lyrics"], spicyLyrics: { secretKey } },
+});
+const result = await client.lyrics({ spotifyId: "3D8NPb3UjTzQsomY6EuhOU" });
+```
+
 ## API Reference
 
 ### Config & Inspection
 - **`client.config()`** → returns active `ClientConfig` snapshot
-- **`client.metadataProviders()`** → returns `["deezer", "itunes", "soundcloud", "youtube_music", "spotify"]`
-- **`client.lyricsProviders()`** → returns `["better_lyrics", "lrc_red", "lrclib", "bini_lyrics", "unison", "megalobiz"]`
+- **`client.metadataProviders()`** → returns `["deezer", "itunes", "soundcloud", "youtube_music", "spotify", "musicbrainz"]`
+- **`client.lyricsProviders()`** → returns `["better_lyrics", "lrc_red", "lrclib", "bini_lyrics", "unison", "megalobiz", "spicy_lyrics"]`
 - **`client.downloaders()`** → returns registered downloader instances
 
 ### Search & Metadata

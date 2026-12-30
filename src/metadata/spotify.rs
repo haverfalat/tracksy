@@ -2,6 +2,23 @@ use crate::{Error, Item, Kind, Provider, Source};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+pub(crate) fn is_valid_id(id: &str) -> bool {
+    id.len() == 22 && id.bytes().all(|c| c.is_ascii_alphanumeric())
+}
+
+pub(crate) fn pad_id(id: &str) -> String {
+    format!("{id:0>22}")
+}
+
+pub(crate) fn track_source(id: impl Into<String>) -> Source {
+    let id = id.into();
+    Source {
+        provider: Provider::Spotify,
+        url: format!("https://open.spotify.com/track/{id}"),
+        id,
+    }
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct Spotify {
     client: Arc<OnceLock<spotify_anon::AsyncSpotify>>,
@@ -56,7 +73,7 @@ impl Spotify {
                 .find(|artist| super::normalize_name(&artist.name) == wanted)
                 && let Some(id) = spotify_anon::model::gid_to_id(&artist.gid)
             {
-                return Ok(Some((format!("{id:0>22}"), artist.name.clone())));
+                return Ok(Some((pad_id(&id), artist.name.clone())));
             }
         }
         Ok(None)
@@ -73,11 +90,7 @@ fn from_hit(hit: spotify_anon::TrackHit) -> Item {
         duration_ms: hit.duration_ms.map(u64::from),
         isrc: None,
         artwork_url: hit.cover_url,
-        sources: vec![Source {
-            provider: Provider::Spotify,
-            url: format!("https://open.spotify.com/track/{}", hit.id),
-            id: hit.id,
-        }],
+        sources: vec![track_source(hit.id)],
     }
 }
 

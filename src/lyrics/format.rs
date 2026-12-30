@@ -27,41 +27,7 @@ pub fn format_timestamp(ms: u64) -> String {
     format!("{mins:02}:{secs:02}.{hundredths:02}")
 }
 
-pub fn from_lrc(provider: LyricsProvider, raw: &str) -> Option<Lyrics> {
-    let mut lines = Vec::new();
-    for line in raw.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let mut rest = trimmed;
-        let mut stamps = Vec::new();
-        while let Some(after) = rest.strip_prefix('[') {
-            let Some(end) = after.find(']') else {
-                break;
-            };
-            let tag = &after[..end];
-            if let Some(ms) = parse_lrc_timestamp(tag) {
-                stamps.push(ms);
-                rest = &after[end + 1..];
-            } else {
-                break;
-            }
-        }
-        let text = rest.trim().to_owned();
-        if stamps.is_empty() {
-            continue;
-        }
-        for ms in stamps {
-            lines.push(LyricsLine {
-                start_ms: Some(ms),
-                end_ms: None,
-                text: text.clone(),
-                words: Vec::new(),
-            });
-        }
-    }
-    lines.sort_by_key(|line| line.start_ms.unwrap_or(0));
+pub(super) fn from_lines(provider: LyricsProvider, lines: Vec<LyricsLine>) -> Option<Lyrics> {
     if lines.is_empty() {
         return None;
     }
@@ -70,14 +36,40 @@ pub fn from_lrc(provider: LyricsProvider, raw: &str) -> Option<Lyrics> {
         return None;
     }
     let lrc = to_lrc(&lines);
+    let sync = if lines.iter().any(|line| !line.words.is_empty()) {
+        SyncLevel::Word
+    } else if lrc.is_some() {
+        SyncLevel::Line
+    } else {
+        SyncLevel::Plain
+    };
     Some(Lyrics {
+        attribution: None,
         provider,
-        sync: SyncLevel::Line,
+        sync,
         plain,
         lrc,
         lines,
         instrumental: false,
     })
+}
+
+pub fn from_lrc(provider: LyricsProvider, raw: &str) -> Option<Lyrics> {
+    let parsed = lrc::Lyrics::from_str(raw).ok()?;
+    let lines: Vec<_> = parsed
+        .get_timed_lines()
+        .iter()
+        .filter_map(|(tag, text)| {
+            let ms = u64::try_from(tag.get_timestamp()).ok()?;
+            Some(LyricsLine {
+                start_ms: Some(ms),
+                end_ms: None,
+                text: text.trim().to_owned(),
+                words: Vec::new(),
+            })
+        })
+        .collect();
+    from_lines(provider, lines)
 }
 
 pub fn from_plain(provider: LyricsProvider, raw: &str) -> Option<Lyrics> {
@@ -92,48 +84,21 @@ pub fn from_plain(provider: LyricsProvider, raw: &str) -> Option<Lyrics> {
             words: Vec::new(),
         })
         .collect();
-    if lines.is_empty() {
-        return None;
-    }
-    let plain = to_plain(&lines);
-    Some(Lyrics {
-        provider,
-        sync: SyncLevel::Plain,
-        plain,
-        lrc: None,
-        lines,
-        instrumental: false,
-    })
+    from_lines(provider, lines)
 }
 
 pub fn from_ttml(provider: LyricsProvider, xml: &str) -> Option<Lyrics> {
+    let doc = roxmltree::Document::parse(xml).ok()?;
     let mut lines = Vec::new();
-    let mut cursor = xml;
-    let mut has_words = false;
 
-    while let Some(p_start) = find_tag(cursor, "p") {
-        let after_p = &cursor[p_start..];
-        let Some(open_end) = after_p.find('>') else {
-            break;
-        };
-        let open_tag = &after_p[..open_end];
-        let body_start = &after_p[open_end + 1..];
-        let Some(close_idx) = body_start.find("</p>") else {
-            break;
-        };
-        let body = &body_start[..close_idx];
-        cursor = &body_start[close_idx + 4..];
-
-        let line_begin = attr(open_tag, "begin").and_then(parse_ttml_time);
-        let line_end = attr(open_tag, "end").and_then(parse_ttml_time);
-        let words = parse_spans(body);
-        if !words.is_empty() {
-            has_words = true;
-        }
+    for node in doc.descendants().filter(|n| n.has_tag_name("p")) {
+        let line_begin = node.attribute("begin").and_then(parse_ttml_time);
+        let line_end = node.attribute("end").and_then(parse_ttml_time);
+        let words = parse_spans(node);
         let text = if !words.is_empty() {
             join_words(&words)
         } else {
-            unescape_xml(&strip_tags(body)).trim().to_owned()
+            node_text(node).trim().to_owned()
         };
         if text.is_empty() {
             continue;
@@ -148,68 +113,48 @@ pub fn from_ttml(provider: LyricsProvider, xml: &str) -> Option<Lyrics> {
         });
     }
 
-    if lines.is_empty() {
-        return None;
-    }
-    let plain = to_plain(&lines);
-    if plain.is_empty() {
-        return None;
-    }
-    let lrc = to_lrc(&lines);
-    let sync = if has_words {
-        SyncLevel::Word
-    } else if lrc.is_some() {
-        SyncLevel::Line
-    } else {
-        SyncLevel::Plain
-    };
-    Some(Lyrics {
-        provider,
-        sync,
-        plain,
-        lrc,
-        lines,
-        instrumental: false,
-    })
+    from_lines(provider, lines)
 }
 
-fn parse_spans(mut body: &str) -> Vec<LyricsWord> {
+fn parse_spans(parent: roxmltree::Node<'_, '_>) -> Vec<LyricsWord> {
     let mut words = Vec::new();
-    while let Some(span_start) = find_tag(body, "span") {
-        let after = &body[span_start..];
-        let Some(open_end) = after.find('>') else {
-            break;
-        };
-        let open_tag = &after[..open_end];
-        let inner = &after[open_end + 1..];
-        let Some(close_idx) = inner.find("</span>") else {
-            break;
-        };
-        let content = &inner[..close_idx];
-        body = &inner[close_idx + 7..];
-
-        if open_tag.contains("x-bg") || open_tag.contains("x-roman") || open_tag.contains("x-translation") {
+    for span in parent.descendants().filter(|n| n.has_tag_name("span")) {
+        let skip = span.attributes().any(|a| {
+            matches!(a.value(), "x-bg" | "x-roman" | "x-translation")
+                || a.value().contains("x-bg")
+                || a.value().contains("x-roman")
+                || a.value().contains("x-translation")
+        });
+        if skip {
             continue;
         }
         let (Some(start_ms), Some(end_ms)) = (
-            attr(open_tag, "begin").and_then(parse_ttml_time),
-            attr(open_tag, "end").and_then(parse_ttml_time),
+            span.attribute("begin").and_then(parse_ttml_time),
+            span.attribute("end").and_then(parse_ttml_time),
         ) else {
             continue;
         };
-        let text = unescape_xml(&strip_tags(content));
-        if !text.trim().is_empty() {
+        let text = node_text(span);
+        let text = text.trim();
+        if !text.is_empty() {
             words.push(LyricsWord {
                 start_ms,
                 end_ms,
-                text: text.trim().to_owned(),
+                text: text.to_owned(),
             });
         }
     }
     words
 }
 
-fn join_words(words: &[LyricsWord]) -> String {
+fn node_text(node: roxmltree::Node<'_, '_>) -> String {
+    node.descendants()
+        .filter(|n| n.is_text())
+        .filter_map(|n| n.text())
+        .collect()
+}
+
+pub(super) fn join_words(words: &[LyricsWord]) -> String {
     words
         .iter()
         .map(|w| w.text.as_str())
@@ -217,83 +162,26 @@ fn join_words(words: &[LyricsWord]) -> String {
         .join(" ")
 }
 
-fn find_tag(haystack: &str, name: &str) -> Option<usize> {
-    let needle = format!("<{name}");
-    let mut offset = 0;
-    while let Some(pos) = haystack[offset..].find(&needle) {
-        let abs = offset + pos;
-        let next = haystack.as_bytes().get(abs + needle.len()).copied();
-        if matches!(next, Some(b' ' | b'>' | b'\t' | b'\n' | b'\r')) {
-            return Some(abs);
-        }
-        offset = abs + needle.len();
-    }
-    None
+pub(super) fn secs_to_ms(secs: f64) -> Option<u64> {
+    (secs.is_finite() && secs >= 0.0).then(|| (secs * 1000.0).round() as u64)
 }
 
-fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
-    let needle = format!("{name}=\"");
-    let start = tag.find(&needle)? + needle.len();
-    let end = tag[start..].find('"')?;
-    Some(&tag[start..start + end])
-}
-
-fn strip_tags(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    let mut in_tag = false;
-    for ch in input.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => out.push(ch),
-            _ => {}
-        }
-    }
-    out
-}
-
-fn unescape_xml(input: &str) -> String {
-    input
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&#39;", "'")
-}
-
-fn parse_lrc_timestamp(tag: &str) -> Option<u64> {
-    let (mins, rest) = tag.split_once(':')?;
-    let mins: u64 = mins.trim().parse().ok()?;
-    let secs: f64 = rest.trim().parse().ok()?;
-    if !secs.is_finite() || secs < 0.0 {
-        return None;
-    }
-    Some(mins * 60_000 + (secs * 1000.0).round() as u64)
-}
-
-pub(super) fn parse_ttml_time(raw: &str) -> Option<u64> {
+fn parse_ttml_time(raw: &str) -> Option<u64> {
     let raw = raw.trim();
     if let Some(secs) = raw.strip_suffix('s') {
-        let val: f64 = secs.parse().ok()?;
-        return Some((val * 1000.0).round() as u64);
+        return secs_to_ms(secs.parse().ok()?);
     }
     let parts: Vec<&str> = raw.split(':').collect();
     match parts.as_slice() {
-        [secs] => {
-            let val: f64 = secs.parse().ok()?;
-            Some((val * 1000.0).round() as u64)
-        }
+        [secs] => secs_to_ms(secs.parse().ok()?),
         [mins, secs] => {
             let mins: u64 = mins.parse().ok()?;
-            let secs: f64 = secs.parse().ok()?;
-            Some(mins * 60_000 + (secs * 1000.0).round() as u64)
+            Some(mins * 60_000 + secs_to_ms(secs.parse().ok()?)?)
         }
         [hours, mins, secs] => {
             let hours: u64 = hours.parse().ok()?;
             let mins: u64 = mins.parse().ok()?;
-            let secs: f64 = secs.parse().ok()?;
-            Some(hours * 3_600_000 + mins * 60_000 + (secs * 1000.0).round() as u64)
+            Some(hours * 3_600_000 + mins * 60_000 + secs_to_ms(secs.parse().ok()?)?)
         }
         _ => None,
     }

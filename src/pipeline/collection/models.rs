@@ -35,10 +35,8 @@ pub struct CollectionOptions {
     pub jobs: usize,
     pub enrich: bool,
     pub country: String,
-    #[serde(default)]
     pub providers: Option<Vec<SourcePlatform>>,
     pub download: DownloadOptions,
-    #[serde(default)]
     pub lyrics: LyricsConfig,
     #[serde(skip)]
     pub progress: Option<UnboundedSender<CollectionProgress>>,

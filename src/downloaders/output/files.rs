@@ -33,13 +33,10 @@ pub(super) async fn completed(
             }
             let bytes = entry.metadata().await?.len();
             if bytes > 0 {
-                let expected = match format {
-                    AudioFormat::Original => extension.as_str(),
-                    AudioFormat::Vorbis => "ogg",
-                    AudioFormat::Alac => "m4a",
-                    other => other.argument(),
-                };
-                if extension != expected {
+                if format
+                    .expected_extension()
+                    .is_some_and(|expected| expected != extension)
+                {
                     return Err(DownloadError::NoOutput);
                 }
                 files.push(DownloadedFile {

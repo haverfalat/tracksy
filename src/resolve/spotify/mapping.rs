@@ -1,4 +1,5 @@
-use crate::{Error, Item, Kind, Source, SourcePlatform};
+use crate::metadata::spotify::{pad_id, track_source};
+use crate::{Error, Item, Kind};
 
 pub(super) fn track(track: &spotify_anon::Track) -> Result<Item, Error> {
     let id = track.id().ok_or(Error::InvalidResponse)?;
@@ -20,15 +21,6 @@ pub(super) fn track(track: &spotify_anon::Track) -> Result<Item, Error> {
         duration_ms: Some(u64::from(track.duration_ms)),
         isrc: track.isrc(),
         artwork_url: track.cover_url("LARGE"),
-        sources: vec![source(id)],
+        sources: vec![track_source(pad_id(&id))],
     })
-}
-
-fn source(id: String) -> Source {
-    let id = format!("{id:0>22}");
-    Source {
-        provider: SourcePlatform::Spotify,
-        url: format!("https://open.spotify.com/track/{id}"),
-        id,
-    }
 }

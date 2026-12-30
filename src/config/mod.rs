@@ -14,26 +14,10 @@ use crate::{Error, METADATA_PROVIDERS, SourcePlatform, Tracksy};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-fn default_country() -> String {
-    "US".into()
-}
-
-fn default_search_timeout_ms() -> u32 {
-    8000
-}
-
-fn default_search_limit() -> u8 {
-    10
-}
-
 fn default_jobs() -> usize {
     std::thread::available_parallelism()
         .map(|count| count.get().clamp(1, 8))
         .unwrap_or(4)
-}
-
-fn default_true() -> bool {
-    true
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -58,11 +42,11 @@ impl Default for ClientConfig {
             providers: None,
             sources: None,
             downloaders: None,
-            country: default_country(),
-            search_timeout_ms: default_search_timeout_ms(),
-            search_limit: default_search_limit(),
+            country: "US".into(),
+            search_timeout_ms: 8000,
+            search_limit: 10,
             jobs: default_jobs(),
-            enrich: default_true(),
+            enrich: true,
             naming: Naming::default(),
             download: DownloadOptions::default(),
             lyrics: LyricsConfig::default(),
@@ -84,6 +68,11 @@ impl ClientConfig {
     pub fn validate(&self) -> Result<(), Error> {
         if self.country.len() != 2 || !self.country.bytes().all(|b| b.is_ascii_alphabetic()) {
             return Err(Error::Resolve("country must be two ASCII letters".into()));
+        }
+        if !(1..=16).contains(&self.jobs) || !(1..=50).contains(&self.search_limit) {
+            return Err(Error::Resolve(
+                "jobs must be 1-16 and searchLimit must be 1-50".into(),
+            ));
         }
         crate::pipeline::validate(&self.naming.single)
             .map_err(|error| Error::Resolve(format!("invalid single template: {error}")))?;
@@ -162,6 +151,7 @@ impl Tracksy {
                 .register_downloader(downloader)
                 .map_err(|error| Error::Resolve(error.to_string()))?;
         }
+        client.downloaders.priority = config.sources.clone().unwrap_or_default();
         client.config = config;
         Ok(client)
     }

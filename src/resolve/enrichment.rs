@@ -1,6 +1,6 @@
 use crate::downloaders::DownloadOptions;
 use crate::{Error, Item, Kind, Tracksy};
-use tokio::time::{Instant, timeout_at};
+use tokio::time::Instant;
 
 impl Tracksy {
     /// Add matching sources while retaining the original recording and album metadata.
@@ -37,27 +37,84 @@ impl Tracksy {
         providers: &[crate::SourcePlatform],
     ) -> Result<Item, Error> {
         let identities = track.sources.clone();
+        let deadline = Instant::now() + self.search_timeout;
+        if let Some(isrc) = track
+            .isrc
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_alphanumeric()))
+            .map(str::to_owned)
+        {
+            let want_mb = providers.contains(&crate::SourcePlatform::Musicbrainz)
+                && (track.release_date.is_none()
+                    || track.album.is_none()
+                    || track.artwork_url.is_none()
+                    || track.sources.len() <= 1);
+            let want_deezer = providers.contains(&crate::SourcePlatform::Deezer)
+                && !track
+                    .sources
+                    .iter()
+                    .any(|s| s.provider == crate::SourcePlatform::Deezer);
+            let budget = deadline.saturating_duration_since(Instant::now());
+            let (mb_item, dz_item) = tokio::join!(
+                async {
+                    if !want_mb || budget.is_zero() {
+                        return None;
+                    }
+                    tokio::time::timeout(budget, self.musicbrainz.lookup_isrc(&self.http, &isrc))
+                        .await
+                        .ok()?
+                        .ok()?
+                },
+                async {
+                    if !want_deezer || budget.is_zero() {
+                        return None;
+                    }
+                    tokio::time::timeout(
+                        budget,
+                        crate::metadata::deezer::lookup_isrc(&self.http, &isrc),
+                    )
+                    .await
+                    .ok()?
+                    .ok()?
+                },
+            );
+            if let Some(item) = dz_item {
+                crate::dedup::merge_metadata(&mut track, item);
+            }
+            if let Some(item) = mb_item {
+                crate::dedup::merge_metadata(&mut track, item);
+            }
+        }
         let mut queries: Vec<_> = track
             .artists
             .iter()
             .map(|artist| format!("{artist} {}", track.title))
             .collect();
         queries.push(track.title.clone());
-        let deadline = Instant::now() + self.search_timeout;
+        let mut lookup_errors = Vec::new();
         let mut attempted = std::collections::HashSet::new();
         for query in queries {
             if !attempted.insert(query.clone()) {
                 continue;
             }
-            let result = match timeout_at(
-                deadline,
-                self.search(&query, Kind::Track, 10, country, providers),
-            )
-            .await
-            {
-                Ok(result) => result?,
-                Err(_) => break,
-            };
+            // Time out individual providers so a stalled lookup cannot discard
+            // matches already returned by the other catalogs.
+            let budget = deadline.saturating_duration_since(Instant::now());
+            if budget.is_zero() {
+                break;
+            }
+            let result = self
+                .search_with_budget(&query, Kind::Track, 10, country, providers, budget)
+                .await?;
+            for failure in result.failures {
+                if !lookup_errors
+                    .iter()
+                    .any(|f: &crate::ProviderFailure| f.provider == failure.provider)
+                {
+                    lookup_errors.push(failure);
+                }
+            }
             for item in result.items {
                 if !item
                     .sources
@@ -67,38 +124,45 @@ impl Tracksy {
                 {
                     continue;
                 }
-                merge(&mut track, item);
+                crate::dedup::merge_metadata(&mut track, item);
             }
             let usable = match options {
                 Some(options) => self
                     .download_candidates(&track, options)
-                    .is_ok_and(|routes| !routes.is_empty()),
+                    .is_ok_and(|routes| routes.len() >= if options.fallback { 2 } else { 1 }),
                 None => track.sources.len() > identities.len(),
             };
             if usable {
                 break;
             }
         }
-        Ok(track)
-    }
-}
-
-fn merge(track: &mut Item, item: Item) {
-    for source in item.sources {
-        if !track.sources.contains(&source) {
-            track.sources.push(source);
+        if let Some(options) = options
+            && !lookup_errors.is_empty()
+            && self
+                .download_candidates(&track, options)
+                .is_ok_and(|routes| routes.is_empty())
+        {
+            let downloaders = self.downloaders().unwrap_or_default();
+            let errors: Vec<_> = lookup_errors
+                .iter()
+                .filter(|failure| {
+                    options.source.is_none_or(|p| p == failure.provider)
+                        && downloaders.iter().any(|d| {
+                            options.downloader.as_ref().is_none_or(|id| id == &d.id)
+                                && d.sources.contains(&failure.provider)
+                                && d.formats.contains(&options.format)
+                                && d.qualities.contains(&options.quality)
+                        })
+                })
+                .map(|f| format!("{:?} search failed: {}", f.provider, f.message))
+                .collect();
+            if !errors.is_empty() {
+                return Err(Error::Resolve(format!(
+                    "no matching download source | {}",
+                    errors.join(" | ")
+                )));
+            }
         }
-    }
-    if track.album.is_none() {
-        track.album = item.album;
-    }
-    if track.isrc.is_none() {
-        track.isrc = item.isrc;
-    }
-    if track.release_date.is_none() {
-        track.release_date = item.release_date;
-    }
-    if track.artwork_url.is_none() {
-        track.artwork_url = item.artwork_url;
+        Ok(track)
     }
 }

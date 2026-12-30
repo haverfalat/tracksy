@@ -9,40 +9,35 @@ pub(super) async fn finish(
     track: &mut Item,
     outcome: &mut DownloadOutcome,
     options: &CollectionOptions,
-    grouped: bool,
-    number: usize,
-    prefetched_lyrics: Option<crate::lyrics::Lyrics>,
+    plan: &crate::pipeline::OutputPlan<'_>,
+    initial_lyrics_query: Option<&crate::lyrics::LyricsQuery>,
+    mut fetched_lyrics: Option<crate::lyrics::Lyrics>,
 ) -> Result<Vec<PathBuf>, String> {
     let mut saved = Vec::new();
     let Some(download) = &mut outcome.download else {
         return Ok(saved);
     };
-    let fetched_lyrics = if prefetched_lyrics.is_some() {
-        prefetched_lyrics
-    } else if options.lyrics.embed || options.lyrics.save_lrc {
-        client
-            .lyrics_for_track(track, options.lyrics.providers.as_deref())
-            .await
-    } else {
-        None
-    };
+    let want_lyrics = options.lyrics.embed || options.lyrics.save_lrc;
+    let mut retried_lyrics = false;
     for file in &mut download.files {
         let staged = file.path.clone();
         let result = async {
             file_metadata::fill(track, &staged).await?;
-            let template = if grouped {
-                &options.naming.collection
-            } else {
-                &options.naming.single
-            };
+            if want_lyrics && fetched_lyrics.is_none() && !retried_lyrics {
+                let updated = crate::lyrics::LyricsQuery::from_track(track);
+                if initial_lyrics_query != Some(&updated) {
+                    retried_lyrics = true;
+                    fetched_lyrics = client
+                        .lyrics(&updated, options.lyrics.providers.as_deref())
+                        .await;
+                }
+            }
             files::publish(
                 client,
                 track,
                 &staged,
                 &options.download.directory,
-                template,
-                grouped,
-                number,
+                plan,
                 fetched_lyrics.as_ref(),
                 options.lyrics.embed,
                 options.lyrics.save_lrc,

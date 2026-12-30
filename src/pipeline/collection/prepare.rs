@@ -9,12 +9,17 @@ pub(super) async fn perform(
     enrich: bool,
     providers: Option<&[SourcePlatform]>,
 ) -> Result<DownloadOutcome, String> {
-    let has_route = !client
+    let routes = client
         .download_candidates(track, options)
-        .map_err(|e| e.to_string())?
-        .is_empty();
+        .map_err(|e| e.to_string())?;
+    let has_route = !routes.is_empty();
+    let seek_alternatives = options.fallback
+        && routes.len() == 1
+        && (track.duration_ms.is_some() || track.isrc.is_some());
     let needs_metadata = track.album.is_none() || track.artwork_url.is_none();
-    if enrich && (!has_route || (needs_metadata && track.duration_ms.is_some())) {
+    if enrich
+        && (!has_route || seek_alternatives || (needs_metadata && track.duration_ms.is_some()))
+    {
         let search_providers = providers.unwrap_or(crate::METADATA_PROVIDERS);
         match client
             .enrich_for_download(track.clone(), country, options, search_providers)

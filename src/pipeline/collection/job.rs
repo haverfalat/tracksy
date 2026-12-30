@@ -6,8 +6,7 @@ pub(super) async fn run(
     mut track: Item,
     index: usize,
     total: usize,
-    number: usize,
-    grouped: bool,
+    plan: &crate::pipeline::OutputPlan<'_>,
     options: &CollectionOptions,
 ) -> CollectionJob {
     let progress = options.progress.clone();
@@ -18,37 +17,25 @@ pub(super) async fn run(
             title: track.title.clone(),
         });
     }
-    if let Some(ext) = options.download.format.expected_extension() {
-        let template = if grouped {
-            &options.naming.collection
-        } else {
-            &options.naming.single
-        };
-        if let Ok(dest) = crate::pipeline::files::planned_destination(
-            &track,
-            &options.download.directory,
-            template,
-            grouped,
-            number,
-            ext,
-        ) && dest.exists()
-        {
-            let error = format!("destination already exists: {}", dest.display());
-            if let Some(progress) = &progress {
-                let _ = progress.send(CollectionProgress::TrackFinished {
-                    index,
-                    total,
-                    title: track.title.clone(),
-                    saved: Vec::new(),
-                    error: Some(error.clone()),
-                });
-            }
-            return CollectionJob {
-                track,
-                outcome: None,
-                error: Some(error),
-            };
+    if let Some(ext) = options.download.format.expected_extension()
+        && let Ok(dest) = plan.destination(&track, &options.download.directory, ext)
+        && tokio::fs::try_exists(&dest).await.unwrap_or(false)
+    {
+        let error = format!("destination already exists: {}", dest.display());
+        if let Some(progress) = &progress {
+            let _ = progress.send(CollectionProgress::TrackFinished {
+                index,
+                total,
+                title: track.title.clone(),
+                saved: Vec::new(),
+                error: Some(error.clone()),
+            });
         }
+        return CollectionJob {
+            track,
+            outcome: None,
+            error: Some(error),
+        };
     }
     let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
     let forwarder = progress.as_ref().map(|progress| {
@@ -69,8 +56,12 @@ pub(super) async fn run(
             options.providers.as_deref(),
         ),
         async {
-            match lyrics_query {
-                Some(query) => client.lyrics(&query, options.lyrics.providers.as_deref()).await,
+            match &lyrics_query {
+                Some(query) => {
+                    client
+                        .lyrics(query, options.lyrics.providers.as_deref())
+                        .await
+                }
                 None => None,
             }
         }
@@ -82,8 +73,8 @@ pub(super) async fn run(
                 &mut track,
                 result,
                 options,
-                grouped,
-                number,
+                plan,
+                lyrics_query.as_ref(),
                 prefetched_lyrics,
             )
             .await
@@ -108,9 +99,14 @@ pub(super) async fn run(
                     outcome
                         .failures
                         .iter()
-                        .map(|failure| failure.message.clone())
+                        .map(|failure| {
+                            format!(
+                                "{:?} via {}: {}",
+                                failure.source.provider, failure.downloader, failure.message
+                            )
+                        })
                         .collect::<Vec<_>>()
-                        .join("; "),
+                        .join("\n"),
                 )
             } else {
                 None

@@ -5,6 +5,8 @@ mod common;
 mod execution;
 #[path = "downloaders/registration.rs"]
 mod registration;
+#[path = "downloaders/routing.rs"]
+mod routing;
 
 #[cfg(unix)]
 #[path = "downloaders/failures.rs"]

@@ -62,3 +62,21 @@ fn reads_append_action_continuations() {
     let data = json!({"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"next"}}}}]}}]});
     assert_eq!(continuation(&data).as_deref(), Some("next"));
 }
+
+#[tokio::test]
+async fn album_shelf_excludes_recommendations_and_their_continuations() {
+    let album = json!({
+        "header":{"musicResponsiveHeaderRenderer":{"title":{"runs":[{"text":"An EP"}]}}},
+        "contents":[
+            {"musicShelfRenderer":page("song",None)},
+            {"musicCarouselShelfRenderer":page("unrelated",Some("next"))}
+        ]
+    });
+    assert_eq!(title(&album).as_deref(), Some("An EP"));
+    let (tracks, limited) = collect(None, |_| std::future::ready(Ok(album.clone())))
+        .await
+        .unwrap();
+    assert_eq!(tracks.len(), 1);
+    assert_eq!(tracks[0].title, "song");
+    assert!(!limited);
+}

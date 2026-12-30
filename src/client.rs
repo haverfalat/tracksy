@@ -12,6 +12,8 @@ pub struct Tracksy {
     pub(crate) config: crate::config::ClientConfig,
     pub(crate) soundcloud: metadata::soundcloud::Soundcloud,
     pub(crate) spotify: metadata::spotify::Spotify,
+    pub(crate) musicbrainz: metadata::musicbrainz::MusicBrainz,
+    youtube_searches: Arc<tokio::sync::Semaphore>,
     pub(crate) cover_cache: Arc<Mutex<HashMap<String, Option<Vec<u8>>>>>,
 }
 
@@ -35,6 +37,8 @@ impl Tracksy {
             },
             soundcloud: Default::default(),
             spotify: Default::default(),
+            musicbrainz: Default::default(),
+            youtube_searches: Arc::new(tokio::sync::Semaphore::new(2)),
             cover_cache: Default::default(),
             http: reqwest::Client::builder()
                 .user_agent("tracksy/0.1")
@@ -52,6 +56,19 @@ impl Tracksy {
         limit: u8,
         country: &str,
         providers: &[Provider],
+    ) -> Result<SearchResult, Error> {
+        self.search_with_budget(query, kind, limit, country, providers, self.search_timeout)
+            .await
+    }
+
+    pub(crate) async fn search_with_budget(
+        &self,
+        query: &str,
+        kind: Kind,
+        limit: u8,
+        country: &str,
+        providers: &[Provider],
+        budget: Duration,
     ) -> Result<SearchResult, Error> {
         if query.trim().is_empty()
             || query.chars().count() > 500
@@ -73,7 +90,7 @@ impl Tracksy {
                 self.search_provider(provider, query, kind, limit, country),
             )
         });
-        Ok(search::collect(searches, self.search_timeout).await)
+        Ok(search::collect(searches, budget).await)
     }
 
     async fn search_provider(
@@ -91,9 +108,15 @@ impl Tracksy {
             }
             Provider::Soundcloud => self.soundcloud.search(&self.http, query, kind, limit).await,
             Provider::YoutubeMusic => {
+                let _slot = self
+                    .youtube_searches
+                    .acquire()
+                    .await
+                    .expect("private semaphore stays open");
                 metadata::youtube::search(&self.http, query, kind, limit, country).await
             }
             Provider::Spotify => self.spotify.search(query, kind, limit).await,
+            Provider::Musicbrainz => self.musicbrainz.search(&self.http, query, kind, limit).await,
             _ => Err(Error::UnsupportedProvider(provider)),
         }
     }

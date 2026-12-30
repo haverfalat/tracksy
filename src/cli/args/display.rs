@@ -12,10 +12,13 @@ pub struct DisplayArgs {
     /// Machine-readable JSON output; progress is hidden
     #[arg(long)]
     pub json: bool,
+    /// Print results without animated progress (useful for logs)
+    #[arg(long)]
+    pub no_progress: bool,
     /// Hide normal status output and progress
     #[arg(short, long)]
     pub quiet: bool,
-    /// Show complete backend error messages
+    /// Show source URLs, full paths and complete downloader errors
     #[arg(short, long)]
     pub verbose: bool,
     /// Terminal color behavior

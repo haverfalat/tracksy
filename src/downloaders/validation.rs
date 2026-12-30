@@ -1,4 +1,4 @@
-use super::{AudioFormat, DownloadError, DownloadOptions};
+use super::{DownloadError, DownloadOptions};
 use crate::{Source, SourcePlatform};
 
 pub(super) fn options(options: &DownloadOptions) -> Result<(), DownloadError> {
@@ -8,15 +8,7 @@ pub(super) fn options(options: &DownloadOptions) -> Result<(), DownloadError> {
         ));
     }
     if let Some(bitrate) = options.bitrate_kbps
-        && (!(8..=1536).contains(&bitrate)
-            || !matches!(
-                options.format,
-                AudioFormat::Mp3
-                    | AudioFormat::M4a
-                    | AudioFormat::Opus
-                    | AudioFormat::Aac
-                    | AudioFormat::Vorbis
-            ))
+        && (!(8..=1536).contains(&bitrate) || !options.format.is_lossy())
     {
         return Err(DownloadError::InvalidOptions(
             "bitrateKbps requires a lossy output format and a value between 8 and 1536".into(),
@@ -43,6 +35,7 @@ pub(super) fn source(source: &Source) -> Result<(), DownloadError> {
             "youtu.be",
         ],
         SourcePlatform::Spotify => &["open.spotify.com"],
+        SourcePlatform::Musicbrainz => &["musicbrainz.org", "www.musicbrainz.org"],
         SourcePlatform::Itunes => &["music.apple.com", "itunes.apple.com"],
         SourcePlatform::Qobuz => &["play.qobuz.com", "www.qobuz.com", "open.qobuz.com"],
         SourcePlatform::Tidal => &[

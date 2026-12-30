@@ -59,7 +59,7 @@ pub fn ensure(yt_dlp: Option<&str>, ui: &Ui) -> Result {
     }
 
     let names: Vec<_> = missing.iter().map(|t| t.name).collect();
-    ui.exists(format!("Missing required tool(s): {}", names.join(", ")));
+    ui.say("MISSING", names.join(", "));
 
     let Some((manager, commands)) = install_plan(&missing) else {
         return Err(format!(
@@ -92,8 +92,11 @@ pub fn ensure(yt_dlp: Option<&str>, ui: &Ui) -> Result {
     }
 
     for cmd in &commands {
+        let Some((program, args)) = cmd.split_first() else {
+            continue;
+        };
         ui.say("INSTALL", cmd.join(" "));
-        let status = Command::new(&cmd[0]).args(&cmd[1..]).status()?;
+        let status = Command::new(program).args(args).status()?;
         if !status.success() {
             return Err(format!("installer failed: {}", cmd.join(" ")).into());
         }
@@ -114,69 +117,45 @@ pub fn ensure(yt_dlp: Option<&str>, ui: &Ui) -> Result {
     Ok(())
 }
 
-fn install_plan(missing: &[Tool]) -> Option<(&'static str, Vec<Vec<String>>)> {
+fn batch_cmd(prefix: &[&'static str], pkgs: impl Iterator<Item = &'static str>) -> Vec<Vec<&'static str>> {
+    let mut args = prefix.to_vec();
+    args.extend(pkgs);
+    vec![args]
+}
+
+fn install_plan(missing: &[Tool]) -> Option<(&'static str, Vec<Vec<&'static str>>)> {
     if cfg!(target_os = "windows") {
         if command_exists("winget") {
             let cmds = missing
                 .iter()
-                .map(|t| {
-                    vec![
-                        "winget".into(),
-                        "install".into(),
-                        "-e".into(),
-                        "--id".into(),
-                        t.winget_id.into(),
-                    ]
-                })
+                .map(|t| vec!["winget", "install", "-e", "--id", t.winget_id])
                 .collect();
             return Some(("winget", cmds));
         }
         if command_exists("scoop") {
-            let mut args = vec!["scoop".into(), "install".into()];
-            args.extend(missing.iter().map(|t| t.name.into()));
-            return Some(("scoop", vec![args]));
+            return Some(("scoop", batch_cmd(&["scoop", "install"], missing.iter().map(|t| t.name))));
         }
         if command_exists("choco") {
-            let mut args = vec!["choco".into(), "install".into(), "-y".into()];
-            args.extend(missing.iter().map(|t| t.name.into()));
-            return Some(("choco", vec![args]));
+            return Some(("choco", batch_cmd(&["choco", "install", "-y"], missing.iter().map(|t| t.name))));
         }
         return None;
     }
 
     if cfg!(target_os = "macos") {
         if command_exists("brew") {
-            let mut args = vec!["brew".into(), "install".into()];
-            args.extend(missing.iter().map(|t| t.brew_pkg.into()));
-            return Some(("Homebrew", vec![args]));
+            return Some(("Homebrew", batch_cmd(&["brew", "install"], missing.iter().map(|t| t.brew_pkg))));
         }
         return None;
     }
 
     if command_exists("apt-get") {
-        let mut args = vec![
-            "sudo".into(),
-            "apt-get".into(),
-            "install".into(),
-            "-y".into(),
-        ];
-        args.extend(missing.iter().map(|t| t.apt_pkg.into()));
-        return Some(("apt", vec![args]));
+        return Some(("apt", batch_cmd(&["sudo", "apt-get", "install", "-y"], missing.iter().map(|t| t.apt_pkg))));
     }
     if command_exists("pacman") {
-        let mut args = vec![
-            "sudo".into(),
-            "pacman".into(),
-            "-S".into(),
-            "--noconfirm".into(),
-        ];
-        args.extend(missing.iter().map(|t| t.pacman_pkg.into()));
-        return Some(("pacman", vec![args]));
+        return Some(("pacman", batch_cmd(&["sudo", "pacman", "-S", "--noconfirm"], missing.iter().map(|t| t.pacman_pkg))));
     }
     if command_exists("dnf") {
-        let mut args = vec!["sudo".into(), "dnf".into(), "install".into(), "-y".into()];
-        args.extend(missing.iter().map(|t| t.dnf_pkg.into()));
-        return Some(("dnf", vec![args]));
+        return Some(("dnf", batch_cmd(&["sudo", "dnf", "install", "-y"], missing.iter().map(|t| t.dnf_pkg))));
     }
     None
 }

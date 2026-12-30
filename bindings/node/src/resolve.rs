@@ -53,7 +53,7 @@ impl Tracksy {
 
     #[napi]
     pub fn lyrics_providers(&self) -> napi::Result<Value> {
-        serde_json::to_value(tracksy::lyrics::DEFAULT_PROVIDERS).map_err(binding_error)
+        serde_json::to_value(tracksy::lyrics::ALL_PROVIDERS).map_err(binding_error)
     }
 
     #[napi]
@@ -65,8 +65,9 @@ impl Tracksy {
         let query = input.into_query();
         let lyrics = self
             .client
-            .lyrics(&query, options.providers.as_deref())
-            .await;
+            .try_lyrics(&query, options.providers.as_deref())
+            .await
+            .map_err(binding_error)?;
         serde_json::to_value(lyrics).map_err(binding_error)
     }
 }

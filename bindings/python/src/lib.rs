@@ -148,7 +148,7 @@ impl Tracksy {
     }
 
     fn lyrics_providers(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        to_python(py, &::tracksy::lyrics::DEFAULT_PROVIDERS)
+        to_python(py, &::tracksy::lyrics::ALL_PROVIDERS)
     }
 
     #[pyo3(signature = (input, options=None))]
@@ -163,9 +163,9 @@ impl Tracksy {
         let query = input.into_query();
         let lyrics = py.allow_threads(|| {
             self.runtime
-                .block_on(self.client.lyrics(&query, options.providers.as_deref()))
+                .block_on(self.client.try_lyrics(&query, options.providers.as_deref()))
         });
-        to_python(py, &lyrics)
+        to_python(py, &lyrics.map_err(binding_error)?)
     }
 
     #[pyo3(signature = (track, options=None))]

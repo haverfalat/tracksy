@@ -1,5 +1,12 @@
 use crate::{Item, Tracksy};
-use std::{path::Path, process::Stdio};
+use lofty::config::WriteOptions;
+use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::picture::{Picture, PictureType};
+use lofty::prelude::Accessor;
+use lofty::probe::Probe;
+use lofty::tag::{ItemKey, Tag};
+use std::io::Cursor;
+use std::path::Path;
 
 async fn fetch_cover(client: &Tracksy, url: &str) -> Option<Vec<u8>> {
     if let Some(cached) = client.cover_cache.lock().await.get(url).cloned() {
@@ -31,74 +38,70 @@ pub async fn write(
     number: Option<usize>,
     lyrics: Option<&str>,
 ) -> Result<(), String> {
-    let extension = path.extension().and_then(|s| s.to_str()).unwrap_or("m4a");
-    let output = path.with_file_name(format!(".tagged.{extension}"));
-    let mut command = tokio::process::Command::new("ffmpeg");
-    command
-        .args(["-hide_banner", "-loglevel", "error", "-i"])
-        .arg(path);
-    let cover = path.with_file_name(".cover.jpg");
-    let embed_cover = matches!(extension, "mp3" | "m4a" | "flac" | "opus" | "ogg");
     let image = match &track.artwork_url {
-        Some(url) if embed_cover => fetch_cover(client, url).await,
-        _ => None,
+        Some(url) => fetch_cover(client, url).await,
+        None => None,
     };
-    if let Some(image) = image {
-        tokio::fs::write(&cover, &image)
-            .await
+    let path = path.to_path_buf();
+    let title = track.title.clone();
+    let artist = track.artists.join("; ");
+    let album_artist = track.artists.first().cloned().unwrap_or_default();
+    let album = track.album.clone();
+    let isrc = track.isrc.clone();
+    let date = track.release_date.clone();
+    let lyrics = lyrics
+        .filter(|text| !text.trim().is_empty())
+        .map(str::to_owned);
+
+    tokio::task::spawn_blocking(move || {
+        let mut tagged = Probe::open(&path)
+            .map_err(|e| e.to_string())?
+            .read()
             .map_err(|e| e.to_string())?;
-        if matches!(extension, "opus" | "ogg") {
-            command.args(["-map", "0:a", "-metadata"]).arg(format!(
-                "METADATA_BLOCK_PICTURE={}",
-                super::picture::encode(&image)
-            ));
-        } else {
-            command.arg("-i").arg(&cover).args([
-                "-map",
-                "0:a",
-                "-map",
-                "1:v",
-                "-c:v",
-                "mjpeg",
-                "-disposition:v",
-                "attached_pic",
-            ]);
+        let tag = match tagged.primary_tag_mut() {
+            Some(tag) => tag,
+            None => {
+                let tag_type = tagged.primary_tag_type();
+                tagged.insert_tag(Tag::new(tag_type));
+                tagged
+                    .primary_tag_mut()
+                    .ok_or_else(|| "audio format does not support tags".to_owned())?
+            }
+        };
+        if !title.is_empty() {
+            tag.set_title(title);
         }
-    } else {
-        command.args(["-map", "0:a", "-map", "0:v?", "-c:v", "copy"]);
-    }
-    command.args(["-map_metadata", "0", "-c:a", "copy"]);
-    for (name, value) in [
-        ("title", track.title.clone()),
-        ("artist", track.artists.join("; ")),
-        (
-            "album_artist",
-            track.artists.first().cloned().unwrap_or_default(),
-        ),
-        ("album", track.album.clone().unwrap_or_default()),
-        ("ISRC", track.isrc.clone().unwrap_or_default()),
-    ] {
-        if !value.is_empty() {
-            command.arg("-metadata").arg(format!("{name}={value}"));
+        if !artist.is_empty() {
+            tag.set_artist(artist);
         }
-    }
-    if let Some(date) = &track.release_date {
-        command.arg("-metadata").arg(format!("date={date}"));
-    }
-    if let Some(number) = number {
-        command.arg("-metadata").arg(format!("track={number}"));
-    }
-    if let Some(lyrics) = lyrics.filter(|text| !text.trim().is_empty()) {
-        command.arg("-metadata").arg(format!("lyrics={lyrics}"));
-    }
-    command.arg(&output).stdin(Stdio::null()).kill_on_drop(true);
-    let result = command.output().await.map_err(|e| e.to_string())?;
-    if !result.status.success() {
-        return Err(String::from_utf8_lossy(&result.stderr).to_string());
-    }
-    tokio::fs::rename(output, path)
-        .await
-        .map_err(|e| e.to_string())?;
-    let _ = tokio::fs::remove_file(cover).await;
-    Ok(())
+        if !album_artist.is_empty() {
+            tag.insert_text(ItemKey::AlbumArtist, album_artist);
+        }
+        if let Some(album) = album.filter(|s| !s.is_empty()) {
+            tag.set_album(album);
+        }
+        if let Some(isrc) = isrc.filter(|s| !s.is_empty()) {
+            tag.insert_text(ItemKey::Isrc, isrc);
+        }
+        if let Some(date) = date.filter(|s| !s.is_empty()) {
+            tag.insert_text(ItemKey::RecordingDate, date);
+        }
+        if let Some(number) = number.and_then(|n| u32::try_from(n).ok()) {
+            tag.set_track(number);
+        }
+        if let Some(lyrics) = lyrics {
+            tag.insert_text(ItemKey::Lyrics, lyrics);
+        }
+        if let Some(image) = image
+            && let Ok(mut picture) = Picture::from_reader(&mut Cursor::new(image))
+        {
+            picture.set_pic_type(PictureType::CoverFront);
+            tag.push_picture(picture);
+        }
+        tagged
+            .save_to_path(&path, WriteOptions::default())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }

@@ -9,15 +9,9 @@ pub(super) fn build(
     options: &DownloadOptions,
     staging: &Path,
 ) -> Command {
-    let selector = match options.quality {
-        AudioQuality::Best => "bestaudio/best",
-        AudioQuality::Worst => "worstaudio/worst",
-    };
-    let mut command = Command::new(&config.executable);
+    let mut command = base(config, options);
     command
         .args([
-            "--ignore-config",
-            "--no-playlist",
             "--progress",
             "--newline",
             "--no-overwrites",
@@ -27,8 +21,6 @@ pub(super) fn build(
         .arg(staging)
         .arg("--output")
         .arg("%(title)s [%(id)s].%(ext)s")
-        .arg("--format")
-        .arg(config.format_selector.as_deref().unwrap_or(selector))
         .arg("--audio-format")
         .arg(options.format.argument())
         .arg("--retries")
@@ -54,9 +46,6 @@ pub(super) fn build(
     if let Some(path) = &config.ffmpeg_location {
         command.arg("--ffmpeg-location").arg(path);
     }
-    if let Some(path) = &config.cookies_file {
-        command.arg("--cookies").arg(path);
-    }
     if config.metadata {
         command.arg("--embed-metadata");
     }
@@ -64,5 +53,38 @@ pub(super) fn build(
         command.arg("--embed-thumbnail");
     }
     command.arg("--").arg(&source.url);
+    command
+}
+
+fn base(config: &YtDlpConfig, options: &DownloadOptions) -> Command {
+    let selector = match options.quality {
+        AudioQuality::Best => "bestaudio/best",
+        AudioQuality::Worst => "worstaudio/worst",
+    };
+    let mut command = Command::new(&config.executable);
+    command.args([
+        "--ignore-config",
+        "--no-playlist",
+        "--format",
+        config.format_selector.as_deref().unwrap_or(selector),
+    ]);
+    if let Some(path) = &config.cookies_file {
+        command.arg("--cookies").arg(path);
+    }
+    command
+}
+
+pub(super) fn probe(config: &YtDlpConfig, source: &Source, options: &DownloadOptions) -> Command {
+    let mut command = base(config, options);
+    command.args([
+        "--simulate",
+        "--no-check-formats",
+        "--retries",
+        "0",
+        "--print",
+        "%(.{acodec,abr,tbr,vcodec})j",
+        "--",
+        &source.url,
+    ]);
     command
 }

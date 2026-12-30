@@ -14,11 +14,57 @@ fn help_exposes_download_and_collection_parameters() {
         "--bitrate",
         "--max-tracks",
         "--jobs",
+        "--no-progress",
         "--dry-run",
         "--color",
     ] {
         assert!(help.contains(parameter));
     }
+}
+
+#[test]
+fn dry_run_previews_paths_without_progress_bars() {
+    let output = Command::new(env!("CARGO_BIN_EXE_tracksy"))
+        .args([
+            "https://listen.tidal.com/track/123",
+            "--dry-run",
+            "--color",
+            "never",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let preview = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        preview.contains("PATH ") && preview.contains("Unknown artist - 123.mp3"),
+        "{preview}"
+    );
+}
+
+#[test]
+fn log_mode_is_plain_and_quiet_suppresses_previews() {
+    let run = |flag: &str| {
+        Command::new(env!("CARGO_BIN_EXE_tracksy"))
+            .args([
+                "https://listen.tidal.com/track/123",
+                "--dry-run",
+                "--no-progress",
+                "--color",
+                "never",
+                flag,
+            ])
+            .output()
+            .unwrap()
+    };
+    let verbose = run("--verbose");
+    assert!(verbose.status.success());
+    let log = String::from_utf8_lossy(&verbose.stderr);
+    assert!(
+        log.contains("SOURCE") && log.contains("Tidal") && !log.contains('\x1b'),
+        "{log}"
+    );
+    let quiet = run("--quiet");
+    assert!(quiet.status.success() && quiet.stdout.is_empty() && quiet.stderr.is_empty());
 }
 
 #[test]
@@ -44,6 +90,7 @@ fn resolves_direct_links_as_clean_json_without_running_a_downloader() {
         "youtube_music"
     );
     assert!(!output.stdout.contains(&27));
+    assert!(output.stderr.is_empty());
 }
 
 #[cfg(unix)]
@@ -100,4 +147,70 @@ ffmpeg -v error -f lavfi -i anullsrc -t 0.1 -metadata "title=Example song" -meta
     assert!(path.ends_with("Example artist - Example song.mp3"));
     assert_eq!(std::fs::read_dir(destination).unwrap().count(), 1);
     assert_eq!(result["results"][0]["track"]["album"], "Example album");
+}
+
+#[test]
+fn persistent_settings_validate_before_writing_and_respect_flags() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("settings.json");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_tracksy"))
+            .env("TRACKSY_CONFIG", &file)
+            .env("SPICY_LYRICS_SECRET_KEY", "test-secret")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    assert!(run(&["config", "setup", "--spicy-lyrics"]).status.success());
+    assert!(!run(&["config", "init"]).status.success());
+    assert!(run(&["config", "set", "jobs", "3"]).status.success());
+    assert!(
+        run(&["config", "set", "download.format", "flac"])
+            .status
+            .success()
+    );
+    assert!(!run(&["config", "set", "jobs", "0"]).status.success());
+    assert!(
+        !run(&[
+            "config",
+            "set",
+            "lyrics.spicyLyrics.secretKey",
+            "test-secret"
+        ])
+        .status
+        .success()
+    );
+    for name in ["show", "check"] {
+        let output = run(&["config", name]);
+        assert!(output.status.success());
+        assert!(!String::from_utf8_lossy(&output.stdout).contains("test-secret"));
+    }
+    let settings: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(settings["jobs"], 3);
+    assert_eq!(settings["lyrics"]["providers"][0], "spicy_lyrics");
+    let preview = run(&["https://listen.tidal.com/track/123", "--dry-run"]);
+    assert!(String::from_utf8_lossy(&preview.stderr).contains("123.flac"));
+    let preview = run(&[
+        "https://listen.tidal.com/track/123",
+        "--dry-run",
+        "--format",
+        "mp3",
+    ]);
+    assert!(String::from_utf8_lossy(&preview.stderr).contains("123.mp3"));
+    assert!(run(&["config", "unset", "jobs"]).status.success());
+    let export = Command::new(env!("CARGO_BIN_EXE_tracksy"))
+        .env("TRACKSY_CONFIG", &file)
+        .env_remove("SPICY_LYRICS_SECRET_KEY")
+        .args([
+            "https://listen.tidal.com/track/123",
+            "--lyrics-only",
+            "--lyrics-providers",
+            "spicy_lyrics",
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert!(!export.status.success() && export.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&export.stderr).contains("developer key"));
 }

@@ -18,6 +18,25 @@ pub enum AudioFormat {
 }
 
 impl AudioFormat {
+    pub(super) const ALL: [Self; 9] = [
+        Self::Original,
+        Self::Mp3,
+        Self::Flac,
+        Self::M4a,
+        Self::Opus,
+        Self::Wav,
+        Self::Aac,
+        Self::Vorbis,
+        Self::Alac,
+    ];
+
+    pub(super) fn is_lossy(self) -> bool {
+        matches!(
+            self,
+            Self::Mp3 | Self::M4a | Self::Opus | Self::Aac | Self::Vorbis
+        )
+    }
+
     pub(super) fn argument(self) -> &'static str {
         match self {
             Self::Original => "best",
@@ -32,7 +51,7 @@ impl AudioFormat {
         }
     }
 
-    pub(crate) fn expected_extension(self) -> Option<&'static str> {
+    pub fn expected_extension(self) -> Option<&'static str> {
         match self {
             Self::Original => None,
             Self::Vorbis => Some("ogg"),

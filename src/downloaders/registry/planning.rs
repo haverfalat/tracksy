@@ -1,6 +1,7 @@
 use super::{Registered, Registry};
 use crate::downloaders::{DownloadCandidate, DownloadError, DownloadOptions, validation};
 use crate::{Item, Kind, Source};
+use std::collections::HashSet;
 
 impl Registry {
     pub fn candidates(
@@ -26,6 +27,7 @@ impl Registry {
     ) -> Result<Vec<(Registered, Source)>, DownloadError> {
         validation::options(options)?;
         let mut plan = Vec::new();
+        let mut seen = HashSet::new();
         for provider in self.snapshot()? {
             let info = provider.info();
             if options.downloader.as_ref().is_some_and(|id| id != &info.id)
@@ -35,21 +37,19 @@ impl Registry {
                 continue;
             }
             for platform in info.sources {
+                if options.source.is_some_and(|selected| selected != platform) {
+                    continue;
+                }
                 for source in sources.iter().filter(|source| source.provider == platform) {
-                    if options.source.is_some_and(|selected| selected != platform) {
-                        continue;
-                    }
                     validation::source(source)?;
-                    if !plan
-                        .iter()
-                        .any(|(registered, existing): &(Registered, Source)| {
-                            registered.info().id == info.id && existing == source
-                        })
-                    {
+                    if seen.insert((info.id.clone(), source.provider, source.id.clone())) {
                         plan.push((provider.clone(), source.clone()));
                     }
                 }
             }
+        }
+        if !self.priority.is_empty() {
+            plan.sort_by_key(|(_, source)| self.priority_rank(source.provider));
         }
         Ok(plan)
     }

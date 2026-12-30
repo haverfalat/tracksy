@@ -14,27 +14,31 @@ pub async fn download_collection(
     collection: bool,
     options: &CollectionOptions,
 ) -> CollectionSummary {
+    let plans = options.naming.for_tracks(&tracks, collection);
+    download_planned(client, tracks, plans, options).await
+}
+
+pub(super) async fn download_planned(
+    client: &Tracksy,
+    tracks: Vec<Item>,
+    plans: Vec<super::OutputPlan<'_>>,
+    options: &CollectionOptions,
+) -> CollectionSummary {
     let total = tracks.len();
-    let mut albums = std::collections::HashMap::new();
-    let numbered = tracks
+    debug_assert_eq!(plans.len(), total);
+    let jobs: Vec<_> = tracks
         .into_iter()
+        .zip(plans)
         .enumerate()
-        .map(|(index, track)| {
-            let key = (track.artists.first().cloned(), track.album.clone());
-            let number = albums.entry(key).or_insert(0usize);
-            *number += 1;
-            (index + 1, *number, track)
-        })
-        .collect::<Vec<_>>();
-    let mut results: Vec<_> = stream::iter(numbered.into_iter().map(
-        |(index, number, track)| async move {
-            let job = job::run(client, track, index, total, number, collection, options).await;
+        .map(|(index, (track, plan))| async move {
+            let job = job::run(client, track, index + 1, total, &plan, options).await;
             (index, job)
-        },
-    ))
-    .buffer_unordered(options.jobs.clamp(1, 16))
-    .collect()
-    .await;
+        })
+        .collect();
+    let mut results: Vec<_> = stream::iter(jobs)
+        .buffer_unordered(options.jobs.clamp(1, 16))
+        .collect()
+        .await;
     results.sort_by_key(|(index, _)| *index);
     let results: Vec<_> = results.into_iter().map(|(_, result)| result).collect();
     let completed = results

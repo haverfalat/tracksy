@@ -10,9 +10,10 @@ pub(super) async fn download(
     options: &DownloadOptions,
     deadline: tokio::time::Instant,
 ) -> Result<DownloadResult, DownloadError> {
+    let downloader = provider.info().id;
     if let Some(progress) = &options.progress {
         let _ = progress.send(super::DownloadProgress::Attempt {
-            downloader: provider.info().id,
+            downloader: downloader.clone(),
             source: source.clone(),
         });
     }
@@ -35,7 +36,7 @@ pub(super) async fn download(
         .ok_or(DownloadError::NoOutput)?
         .trim_start_matches('.');
     let destination = root.join(name);
-    if destination.exists() {
+    if tokio::fs::try_exists(&destination).await? {
         return Err(DownloadError::Io(std::io::Error::new(
             std::io::ErrorKind::AlreadyExists,
             "download directory already exists",
@@ -51,7 +52,7 @@ pub(super) async fn download(
         })
         .collect();
     Ok(DownloadResult {
-        downloader: provider.info().id,
+        downloader,
         source: source.clone(),
         files,
     })

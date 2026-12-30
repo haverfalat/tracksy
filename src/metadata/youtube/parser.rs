@@ -25,9 +25,13 @@ pub(super) fn renderers<'a>(value: &'a Value, rows: &mut Vec<&'a Value>) {
 pub(super) fn parse(row: &Value, kind: Kind) -> Result<Item, Error> {
     let columns = &row["flexColumns"];
     let title_run = &columns[0]["musicResponsiveListItemFlexColumnRenderer"]["text"]["runs"][0];
-    let id = string(title_run, "/navigationEndpoint/watchEndpoint/videoId")
-        .or_else(|| string(row, "/navigationEndpoint/browseEndpoint/browseId"))
-        .ok_or(Error::InvalidResponse)?;
+    let id = match kind {
+        Kind::Track => string(title_run, "/navigationEndpoint/watchEndpoint/videoId")
+            .or_else(|| string(row, "/playlistItemData/videoId")),
+        Kind::Album => string(row, "/navigationEndpoint/browseEndpoint/browseId")
+            .or_else(|| string(title_run, "/navigationEndpoint/browseEndpoint/browseId")),
+    }
+    .ok_or(Error::InvalidResponse)?;
     let runs = columns
         .as_array()
         .into_iter()
@@ -57,24 +61,28 @@ pub(super) fn parse(row: &Value, kind: Kind) -> Result<Item, Error> {
     let mut album = None;
     let mut duration_ms = None;
     for run in runs {
+        let Some(text) = string(run, "/text") else {
+            continue;
+        };
         let page = run.pointer("/navigationEndpoint/browseEndpoint/browseEndpointContextSupportedConfigs/browseEndpointContextMusicConfig/pageType")
             .and_then(Value::as_str);
-        let text = string(run, "/text").unwrap_or_default();
         match page {
             Some("MUSIC_PAGE_TYPE_ARTIST") => artists.push(text),
             Some("MUSIC_PAGE_TYPE_ALBUM") => album = Some(text),
-            _ => {
-                if text.contains(':') {
-                    duration_ms = text
-                        .split(':')
-                        .try_fold(0u64, |total, part| {
-                            total
-                                .checked_mul(60)?
-                                .checked_add(part.parse::<u64>().ok()?)
-                        })
-                        .and_then(|n| n.checked_mul(1000));
+            _ if text.contains(':') => {
+                if let Some(ms) = text
+                    .split(':')
+                    .try_fold(0u64, |total, part| {
+                        total
+                            .checked_mul(60)?
+                            .checked_add(part.parse::<u64>().ok()?)
+                    })
+                    .and_then(|n| n.checked_mul(1000))
+                {
+                    duration_ms = Some(ms);
                 }
             }
+            _ => {}
         }
     }
     let url = if kind == Kind::Track {

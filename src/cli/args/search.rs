@@ -12,6 +12,6 @@ pub struct SearchArgs {
     #[arg(long, value_delimiter = ',')]
     pub providers: Option<Vec<String>>,
     /// Search results requested per provider
-    #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u8).range(1..=50))]
-    pub limit: u8,
+    #[arg(long, value_parser = clap::value_parser!(u8).range(1..=50))]
+    pub limit: Option<u8>,
 }

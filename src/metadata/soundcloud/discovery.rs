@@ -1,5 +1,5 @@
 use crate::Error;
-use futures::stream::{FuturesUnordered, StreamExt};
+use futures::{StreamExt, stream};
 
 pub(super) async fn discover(http: &reqwest::Client) -> Result<String, Error> {
     let html = http
@@ -18,24 +18,22 @@ pub(super) async fn discover(http: &reqwest::Client) -> Result<String, Error> {
                 .then(|| url.to_owned())
         })
         .collect();
-    let mut pending = FuturesUnordered::new();
-    for url in urls.into_iter().rev() {
-        pending.push(async move {
-            let js = http
-                .get(url)
-                .send()
-                .await
-                .ok()?
-                .error_for_status()
-                .ok()?
-                .text()
-                .await
-                .ok()?;
-            let tail = js.split("client_id:\"").nth(1)?;
-            let id = tail.split('"').next().unwrap_or_default();
-            (id.len() == 32 && id.bytes().all(|c| c.is_ascii_alphanumeric())).then(|| id.to_owned())
-        });
-    }
+    let mut pending = stream::iter(urls.into_iter().rev().map(|url| async move {
+        let js = http
+            .get(url)
+            .send()
+            .await
+            .ok()?
+            .error_for_status()
+            .ok()?
+            .text()
+            .await
+            .ok()?;
+        let tail = js.split("client_id:\"").nth(1)?;
+        let id = tail.split('"').next().unwrap_or_default();
+        (id.len() == 32 && id.bytes().all(|c| c.is_ascii_alphanumeric())).then(|| id.to_owned())
+    }))
+    .buffer_unordered(4);
     while let Some(found) = pending.next().await {
         if let Some(id) = found {
             return Ok(id);

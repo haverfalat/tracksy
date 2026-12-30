@@ -1,5 +1,6 @@
 use super::Soundcloud;
 use crate::Error;
+use crate::metadata::json::{get_json, string};
 use serde_json::Value;
 
 impl Soundcloud {
@@ -17,7 +18,7 @@ impl Soundcloud {
             let mut parsed = reqwest::Url::parse(&url).map_err(|_| Error::InvalidResponse)?;
             if parsed.scheme() != "https"
                 || parsed.host_str() != Some("api-v2.soundcloud.com")
-                || !seen.insert(url.clone())
+                || !seen.insert(url)
             {
                 return Err(Error::InvalidResponse);
             }
@@ -31,24 +32,20 @@ impl Soundcloud {
                 .query_pairs_mut()
                 .extend_pairs(pairs)
                 .append_pair("client_id", client_id);
-            let data: Value = http
-                .get(parsed)
-                .send()
-                .await?
-                .error_for_status()?
-                .json()
-                .await?;
-            let page = data["collection"]
-                .as_array()
+            let mut data: Value = get_json(http.get(parsed)).await?;
+            let next_href = string(&data, "/next_href");
+            let page = data
+                .get_mut("collection")
+                .and_then(Value::as_array_mut)
                 .ok_or(Error::InvalidResponse)?;
-            rows.extend(page.iter().cloned());
+            rows.append(page);
             if limit.is_some_and(|limit| rows.len() >= limit) {
                 break;
             }
-            match data["next_href"].as_str() {
-                Some(next) if !next.is_empty() => url = next.to_owned(),
-                _ => break,
-            }
+            let Some(next) = next_href else {
+                break;
+            };
+            url = next;
         }
         if let Some(limit) = limit {
             rows.truncate(limit);

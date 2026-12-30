@@ -79,12 +79,16 @@ async fn main() -> Result<(), tracksy::Error> {
 }
 ```
 
+## Spicy Lyrics
+
+Set `config.lyrics.providers = Some(vec![LyricsProvider::SpicyLyrics])` and `config.lyrics.spicy_lyrics = Some(SpicyLyricsConfig { secret_key })` before constructing the client. Both types live in `tracksy::lyrics`. Use `client.try_lyrics(&query, None).await?` to surface provider errors. Follow the [display and attribution requirements](lyrics.md#spicy-lyrics).
+
 ## Module Overview
 
 | Module | Responsibility |
 | --- | --- |
 | `tracksy::config` | `ClientConfig`, `ClientInfo`, `default_downloaders`, shared `SearchOptions`, `ResolveOptions`, `EnrichOptions`, `LyricsOptions`, `LyricsInput`, `CollectionOverrides`, `RunOptions` |
-| `tracksy::lyrics` | `Lyrics`, `LyricsQuery`, `LyricsConfig`, `LyricsProvider`, `SyncLevel`, `format` (TTML/LRC/plain parsers), 6 no-auth providers under `providers/` |
+| `tracksy::lyrics` | `Lyrics`, `LyricsQuery`, `LyricsConfig`, `LyricsProvider`, `SyncLevel`, `format` (TTML/LRC/plain parsers), 6 no-auth providers + opt-in Spicy Lyrics under `providers/` |
 | `tracksy::resolve` | `resolve_artist`, `resolve_artist_with_providers`, `resolve_link`, `enrich_track`, `enrich_track_with_providers` |
 | `tracksy::downloaders` | `DownloadOptions`, `DownloaderConfig`, `YtDlpConfig`, `LucidaConfig`, `DownloadProvider` trait, registry & execution |
 | `tracksy::pipeline` | `ResolveRequest`, `CollectionOptions`, `RunRequest`, `Naming`, `download_collection`, `save_lyrics_only` |

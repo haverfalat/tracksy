@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SourcePlatform {
     Deezer,
@@ -8,6 +8,7 @@ pub enum SourcePlatform {
     Soundcloud,
     YoutubeMusic,
     Spotify,
+    Musicbrainz,
     Qobuz,
     Tidal,
     AmazonMusic,

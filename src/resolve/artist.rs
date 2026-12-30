@@ -61,10 +61,7 @@ pub(super) async fn resolve(
         }));
     };
     let mut tracks = deduplicate(tracks);
-    let limited = limit.is_some_and(|limit| tracks.len() > limit);
-    if let Some(limit) = limit {
-        tracks.truncate(limit);
-    }
+    let limited = super::truncate_tracks(&mut tracks, limit);
     Ok(Resolved {
         title,
         kind: ResourceKind::Artist,
@@ -105,7 +102,7 @@ async fn spotify_artist(
         id: id.clone(),
         url: format!("https://open.spotify.com/artist/{id}"),
     };
-    let resolved = spotify::resolve(tracksy.spotify.client(), &link, limit).await?;
+    let resolved = spotify::resolve(tracksy, &link, limit).await?;
     Ok(Some((artist, resolved.tracks)))
 }
 
@@ -137,20 +134,13 @@ async fn soundcloud_artist(
         );
         tracks.extend(uploaded?);
         let collections: Vec<_> = playlists?.into_iter().chain(albums?).collect();
-        let expanded: Vec<_> = stream::iter(collections.into_iter().enumerate().map(
-            |(index, collection)| async move {
-                let result =
-                    soundcloud::from_data(&tracksy.http, &tracksy.soundcloud, &collection, limit)
-                        .await;
-                (index, result)
-            },
-        ))
-        .buffer_unordered(8)
+        let expanded: Vec<_> = stream::iter(collections.into_iter().map(|collection| async move {
+            soundcloud::from_data(&tracksy.http, &tracksy.soundcloud, &collection, limit).await
+        }))
+        .buffered(8)
         .collect()
         .await;
-        let mut expanded = expanded;
-        expanded.sort_by_key(|(index, _)| *index);
-        for (_, result) in expanded {
+        for result in expanded {
             tracks.extend(result?.tracks);
         }
     }

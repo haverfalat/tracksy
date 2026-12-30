@@ -144,7 +144,7 @@ impl CollectionOverrides {
 }
 
 #[derive(Debug, Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct RunOptions {
     pub resolve: Option<ResolveOptions>,
     pub collection: Option<CollectionOverrides>,

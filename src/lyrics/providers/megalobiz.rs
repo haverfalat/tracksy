@@ -1,42 +1,20 @@
-use super::duration_matches;
+use super::{duration_opt_matches, get_json, get_text};
 use crate::lyrics::{Lyrics, LyricsProvider, LyricsQuery, format};
 use serde_json::Value;
 
 pub(super) async fn fetch(http: &reqwest::Client, query: &LyricsQuery) -> Option<Lyrics> {
-    let mut params = vec![("title", query.title.clone()), ("artist", query.artist.clone())];
-    if let Some(secs) = query.duration_secs() {
-        params.push(("duration", secs.to_string()));
-    }
-    let root: Value = http
+    let mut req = http
         .get("https://api.megalobiz.com/api/public/v1/search")
-        .query(&params)
-        .send()
-        .await
-        .ok()?
-        .error_for_status()
-        .ok()?
-        .json()
-        .await
-        .ok()?;
-    let results = root["results"].as_array()?;
-    let hit = results.iter().find(|row| {
+        .query(&[("title", query.title.as_str()), ("artist", query.artist.as_str())]);
+    if let Some(secs) = query.duration_secs() {
+        req = req.query(&[("duration", secs)]);
+    }
+    let root: Value = get_json(req).await?;
+    let hit = root["results"].as_array()?.iter().find(|row| {
         row["lrc_url"].as_str().is_some()
-            && row["duration"]
-                .as_f64()
-                .map(|d| duration_matches(query.duration_secs(), d))
-                .unwrap_or(true)
+            && duration_opt_matches(query.duration_secs(), row["duration"].as_f64())
     })?;
-    let url = hit["lrc_url"].as_str()?;
-    let body = http
-        .get(url)
-        .send()
-        .await
-        .ok()?
-        .error_for_status()
-        .ok()?
-        .text()
-        .await
-        .ok()?;
+    let body = get_text(http.get(hit["lrc_url"].as_str()?)).await?;
     if let Ok(json) = serde_json::from_str::<Value>(&body)
         && let Some(lrc) = json["lrc"].as_str().or_else(|| json["lyrics"].as_str())
     {
