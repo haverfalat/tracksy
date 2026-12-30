@@ -5,10 +5,11 @@ build-backend = "maturin"
 [project]
 name = "tracksy"
 version = "0.1.8"
-description = "Search, resolve metadata, fetch synced lyrics, and download audio across Spotify, Deezer, SoundCloud, YouTube Music, and iTunes with no API keys."
+description = "No-API-key music metadata, synced lyrics (LRC/TTML), and audio downloader powered by Rust."
 readme = "../../README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"
+keywords = ["music", "lyrics", "synced-lyrics", "lrc", "ttml", "spotify", "deezer", "soundcloud", "youtube-music", "musicbrainz", "metadata", "yt-dlp"]
 
 [project.urls]
 Homepage = "https://github.com/haverfalat/tracksy"

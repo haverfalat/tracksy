@@ -2,7 +2,7 @@
 name = "tracksy"
 version = "0.1.8"
 edition = "2024"
-description = "Credential-free music catalog search"
+description = "No-API-key music metadata, synced lyrics (LRC/TTML), and audio downloader"
 
 [features]
 default = ["cli"]

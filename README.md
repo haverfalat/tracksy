@@ -1,89 +1,155 @@
 # Tracksy
 
-Search, resolve metadata, fetch synced lyrics, and download audio across Spotify, Deezer, SoundCloud, YouTube Music, iTunes, and MusicBrainz with no API keys.
+[![CI](https://github.com/haverfalat/tracksy/actions/workflows/ci.yml/badge.svg)](https://github.com/haverfalat/tracksy/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/haverfalat/tracksy)](https://github.com/haverfalat/tracksy/releases/latest)
+[![PyPI](https://img.shields.io/pypi/v/tracksy)](https://pypi.org/project/tracksy/)
+[![npm](https://img.shields.io/npm/v/tracksy)](https://www.npmjs.com/package/tracksy)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Available as a **CLI**, **Node.js** (`npm install tracksy`), **Python** (`pip install tracksy`), and **Rust** library, all powered by the same Rust core.
+No-API-key music metadata, synced lyrics (LRC and word-timed TTML), and audio downloader powered by a single Rust core. Available as a **CLI**, **Python** package, **Node.js** native addon, and **Rust** library.
 
-## Install CLI
+Search Spotify, Deezer, SoundCloud, YouTube Music, Apple Music / iTunes, and MusicBrainz concurrently, deduplicate matching recordings into one item with every platform link and ISRC, fetch synced lyrics from 6 no-auth providers, and download tagged audio with cover art and embedded lyrics.
 
-Requires `yt-dlp` and `ffmpeg` on `PATH` for audio downloads.
+## Quick Start
 
-**macOS & Linux (auto-adds to `PATH`):**
+### CLI
+
+Requires `yt-dlp` and `ffmpeg` on `PATH` for audio downloads (not needed for search, link resolution, or `--lyrics-only`).
+
 ```sh
+# macOS & Linux
 curl -fsSL https://raw.githubusercontent.com/haverfalat/tracksy/main/install.sh | sh
 ```
 
-**Windows PowerShell (auto-adds to `PATH`):**
 ```powershell
+# Windows PowerShell
 irm https://raw.githubusercontent.com/haverfalat/tracksy/main/install.ps1 | iex
 ```
 
-**Direct Downloads (latest release):**
+```sh
+# Download a track (MP3 320 kbps, high-res cover art, embedded synced lyrics)
+tracksy "The Weeknd Blinding Lights"
+
+# Fetch synced LRC lyrics only (no audio download)
+tracksy "The Weeknd Blinding Lights" --lyrics-only
+
+# Resolve a Spotify, Deezer, YouTube Music, SoundCloud, Apple Music, or MusicBrainz link
+tracksy "https://open.spotify.com/album/3dzwayfKJFk9mNM63fA3HO" --dry-run
+
+# Download an artist discography across specific catalogs and download sources
+tracksy "Daft Punk" --type artist --providers deezer,spotify,musicbrainz --source soundcloud,youtube_music
+```
+
+### Python
+
+```sh
+pip install tracksy
+```
+
+```python
+import tracksy
+
+client = tracksy.Tracksy()
+results = client.search("The Weeknd Blinding Lights")
+lyrics = client.lyrics({"title": "Blinding Lights", "artist": "The Weeknd", "durationMs": 200000})
+print(lyrics["lrc"])
+```
+
+### Node.js / TypeScript
+
+```sh
+npm install tracksy
+```
+
+```js
+import { Tracksy } from "tracksy";
+
+const client = new Tracksy();
+const results = await client.search("The Weeknd Blinding Lights");
+const lyrics = await client.lyrics({ title: "Blinding Lights", artist: "The Weeknd", durationMs: 200000 });
+console.log(lyrics?.lrc);
+```
+
+### Rust
+
+```sh
+cargo add --git https://github.com/haverfalat/tracksy tracksy
+```
+
+```rust
+let client = tracksy::Tracksy::new()?;
+let results = client.search("The Weeknd Blinding Lights", tracksy::Kind::Track, 5, "US", tracksy::METADATA_PROVIDERS).await?;
+let lyrics = client.lyrics_for_track(&results.items[0], None).await;
+```
+
+## Features
+
+- **Zero API keys by default:** Searches 6 music catalogs and 6 synced lyrics providers out of the box with no accounts, OAuth flows, or client secrets.
+- **Cross-platform deduplication:** Queries all catalogs concurrently, normalizes artist/feature credits and versions, and merges matching recordings into one unified `Item` with all source URLs and ISRCs.
+- **Word-timed and line-synced lyrics:** Fetches word-level TTML, line-synced LRC, and plain text in parallel, returning the highest-priority hit immediately.
+- **Direct ISRC enrichment:** Resolves missing metadata, artwork, and cross-platform links directly via MusicBrainz and Deezer ISRC endpoints.
+- **Pure-Rust tagging:** Embeds tags, cover art, and synced lyrics in place across MP3, FLAC, M4A, Opus, Ogg, WAV, and AAC using `lofty`.
+- **One schema everywhere:** The CLI, Python, Node.js, and Rust APIs share the exact same `ClientConfig` and response models.
+
+## Comparison
+
+| Capability | Tracksy | yt-dlp | spotDL | syncedlyrics |
+| --- | --- | --- | --- | --- |
+| No API keys required | Yes | Yes | Spotify app creds | Yes |
+| Multi-catalog search & dedup (6 platforms) | Yes | No | Spotify only | No |
+| Word-timed TTML + LRC lyrics (6+ providers) | Yes | No | Basic | LRC only |
+| CLI + Python + Node.js + Rust library | Yes | CLI / Python | CLI / Python | CLI / Python |
+| Pure-Rust in-place audio tagging & cover art | Yes | via ffmpeg | via mutagen | No |
+
+## Supported Platforms
+
+### Music Catalogs & Link Resolution
+
+| Platform | Search | Direct Links Supported |
+| --- | --- | --- |
+| **Spotify** | Tracks | Tracks, albums, artists, public playlists, URIs, localized and embed links |
+| **Deezer** | Tracks, albums | Tracks, albums, artists, playlists, direct ISRC lookup |
+| **SoundCloud** | Tracks, albums | Tracks, sets/albums, playlists, user profiles |
+| **YouTube Music / YouTube** | Tracks, albums | Watch, Shorts, live, embed, albums, playlists, channels, handles |
+| **Apple Music / iTunes** | Tracks, albums | Songs, albums, artists, album links with selected song, 1200x1200 artwork |
+| **MusicBrainz** | Recordings, releases | Recordings, releases, artists, ISRC lookup, Cover Art Archive, URL relations |
+
+### Lyrics Providers
+
+| Priority | Provider ID | Sync Levels | Auth |
+| --- | --- | --- | --- |
+| 1 | `better_lyrics` | Word-timed TTML | None |
+| 2 | `lrc_red` | Word / line JSON (ISRC + search) | None |
+| 3 | `lrclib` | Line-synced LRC + plain | None |
+| 4 | `bini_lyrics` | Word-timed TTML | None |
+| 5 | `unison` | Word-timed TTML / LRC | None |
+| 6 | `megalobiz` | Line-synced LRC | None |
+| Opt-in | `spicy_lyrics` | Word / line / plain | `SPICY_LYRICS_SECRET_KEY` |
+
+## Direct CLI Downloads
+
+Prebuilt binaries are attached to every [GitHub Release](https://github.com/haverfalat/tracksy/releases/latest):
+
 - [macOS Apple Silicon (arm64)](https://github.com/haverfalat/tracksy/releases/latest/download/tracksy-macos-arm64.tar.gz)
 - [macOS Intel (x86_64)](https://github.com/haverfalat/tracksy/releases/latest/download/tracksy-macos-x86_64.tar.gz)
 - [Windows (x86_64 .exe)](https://github.com/haverfalat/tracksy/releases/latest/download/tracksy-windows-x86_64.zip)
 - [Linux (x86_64)](https://github.com/haverfalat/tracksy/releases/latest/download/tracksy-linux-x86_64.tar.gz)
 
 Or build from source with Cargo:
+
 ```sh
 cargo install --git https://github.com/haverfalat/tracksy
 ```
 
-## CLI Quick Start
+## Documentation
 
-```sh
-# Download a track (MP3 320 kbps, cover art, embedded lyrics)
-tracksy "The Weeknd Blinding Lights"
-
-# Download an artist discography with specific providers and sources
-tracksy "ászka" --type artist --providers soundcloud,deezer,spotify --source soundcloud,youtube_music
-
-# Fetch synced lyrics only
-tracksy "The Weeknd Blinding Lights" --lyrics-only
-```
-
-## Personal settings
-
-Run `tracksy config setup` once, then use `tracksy config set jobs 4` or `tracksy config set download.format flac`. See [CLI settings](docs/cli.md#settings) for file locations and overrides.
-
-The six default lyrics providers require no credentials. [Spicy Lyrics](docs/lyrics.md#spicy-lyrics) is opt-in and uses a developer key (`SPICY_LYRICS_SECRET_KEY`).
-
-## Music links
-
-Pass an HTTPS link directly to the CLI or to the Rust, Node.js or Python resolver. The link determines the type. Albums, EPs and singles use the service's album links.
-
-| Service | Supported music links |
+| Guide | Contents |
 | --- | --- |
-| Spotify | Tracks, albums, artists and public playlists, including Spotify URIs and localized or embedded links |
-| YouTube Music and YouTube | Watch, short, Shorts, live and embed links, albums, playlists, artist channels and handles |
-| Deezer | Tracks, albums, artists and playlists |
-| SoundCloud | Tracks, sets and profile uploads |
-| Apple Music and iTunes | Songs, albums, artists and album links with a selected song |
-| MusicBrainz | Recordings, releases, and artists (including Cover Art Archive art, ISRCs, and cross-platform URL relations) |
-
-Spotify playlists include the music tracks exposed by the public embed. Large playlists may be incomplete. YouTube Music artist links return the artist's songs list. Apple Music lookups return up to 200 songs in the linked storefront. Private libraries and personalized radio mixes are unsupported.
-
-    tracksy "https://open.spotify.com/album/3dzwayfKJFk9mNM63fA3HO" --dry-run
-    tracksy "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M" --max-tracks 5 --dry-run
-    tracksy "https://music.youtube.com/browse/MPREb_K8qWMWVqXGi" --dry-run
-
-## Use as a Package
-
-| Platform | Install | Docs |
-| --- | --- | --- |
-| **CLI** | `install.sh` / `install.ps1` | [CLI Guide](docs/cli.md) |
-| **JavaScript / Node.js** | `npm install tracksy` | [JavaScript Guide](docs/javascript.md) |
-| **Python** | `pip install tracksy` | [Python Guide](docs/python.md) |
-| **Rust** | `tracksy` crate | [Rust Guide](docs/rust.md) |
-
-See also: [Lyrics Providers](docs/lyrics.md) (`better_lyrics`, `lrc_red`, `lrclib`, `bini_lyrics`, `unison`, `megalobiz`).
-
-## Why Tracksy
-
-- **No auth needed**: works out of the box with 6 music catalogs and 6 fast no-auth lyrics providers (word-timed TTML, line-synced LRC, and plain text).
-- **One search, every platform**: queries run concurrently and merge matching recordings into one item with every platform's URL and ID.
-- **Configure once, reuse everywhere**: one shared `ClientConfig` drives the CLI, Node.js, Python, and Rust.
-- **Best quality by default**: downloads via `yt-dlp` (or optional `lucida`) with cover art, tags, and embedded synced lyrics.
+| [CLI Guide](docs/cli.md) | Flags, persistent settings (`tracksy config`), naming templates, quality and retries |
+| [Lyrics Guide](docs/lyrics.md) | Provider order, response schema, embedding, sidecar `.lrc` files, Spicy Lyrics setup |
+| [Python Guide](docs/python.md) | Full Python API reference, options, and progress callbacks |
+| [JavaScript / Node.js Guide](docs/javascript.md) | Full Node.js / TypeScript API reference and types |
+| [Rust Guide](docs/rust.md) | Crate modules, `Tracksy` methods, and configuration structs |
 
 ## License
 
