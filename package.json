@@ -1,7 +1,7 @@
 {
   "name": "tracksy",
   "version": "0.1.8",
-  "description": "No-API-key music metadata, synced lyrics (LRC/TTML), and audio downloader in Rust (CLI, Node.js, Python)",
+  "description": "Music downloader, cross-platform metadata search, and synced lyrics (LRC/TTML) toolkit in Rust (CLI, Node.js, Python) with no API keys",
   "license": "MIT",
   "type": "module",
   "main": "bindings/node/index.js",

@@ -6,9 +6,12 @@
 [![npm](https://img.shields.io/npm/v/tracksy)](https://www.npmjs.com/package/tracksy)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-No-API-key music metadata, synced lyrics (LRC and word-timed TTML), and audio downloader powered by a single Rust core. Available as a **CLI**, **Python** package, **Node.js** native addon, and **Rust** library.
+**All-in-one music downloader, metadata search engine, and synced lyrics toolkit** powered by a single Rust core. Use it as a **CLI downloader** or as a **Python**, **Node.js**, or **Rust** package, with **no API keys required**.
 
-Search Spotify, Deezer, SoundCloud, YouTube Music, Apple Music / iTunes, and MusicBrainz concurrently, deduplicate matching recordings into one item with every platform link and ISRC, fetch synced lyrics from 6 no-auth providers, and download tagged audio with cover art and embedded lyrics.
+- **Download music:** Grab single tracks, albums, playlists, or full artist discographies (MP3, FLAC, M4A, Opus, WAV, and more) with high-res cover art, pure-Rust tags, and embedded synced lyrics.
+- **Search and resolve metadata:** Query Spotify, Deezer, SoundCloud, YouTube Music, Apple Music / iTunes, and MusicBrainz concurrently, deduplicate matching recordings, and collect every platform link and ISRC in one object.
+- **Fetch synced lyrics:** Get word-timed TTML, line-synced LRC, and plain lyrics from 6 built-in providers, saved as sidecar `.lrc` files or embedded directly into audio files.
+- **Use it anywhere:** Same config and schema across the standalone CLI, `pip install tracksy`, `npm install tracksy`, and the Rust crate.
 
 ## Quick Start
 
