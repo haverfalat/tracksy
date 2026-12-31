@@ -50,6 +50,22 @@ impl Tracksy {
         item: &Item,
         options: &DownloadOptions,
     ) -> Result<StreamOutcome, DownloadError> {
+        if options.downloader.is_none() {
+            for source in &item.sources {
+                if source.provider == crate::SourcePlatform::Soundcloud
+                    && options
+                        .source
+                        .is_none_or(|p| p == crate::SourcePlatform::Soundcloud)
+                    && let Some(stream) =
+                        self.soundcloud.stream_url(&self.http, source, options).await
+                {
+                    return Ok(StreamOutcome {
+                        stream: Some(stream),
+                        failures: Vec::new(),
+                    });
+                }
+            }
+        }
         self.downloaders.stream(item, options).await
     }
 
@@ -59,6 +75,19 @@ impl Tracksy {
         source: &Source,
         options: &DownloadOptions,
     ) -> Result<StreamOutcome, DownloadError> {
+        if options.downloader.is_none()
+            && source.provider == crate::SourcePlatform::Soundcloud
+            && options
+                .source
+                .is_none_or(|p| p == crate::SourcePlatform::Soundcloud)
+            && let Some(stream) =
+                self.soundcloud.stream_url(&self.http, source, options).await
+        {
+            return Ok(StreamOutcome {
+                stream: Some(stream),
+                failures: Vec::new(),
+            });
+        }
         self.downloaders.stream_source(source, options).await
     }
 }

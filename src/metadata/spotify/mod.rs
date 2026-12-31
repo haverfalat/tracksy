@@ -99,11 +99,15 @@ impl Spotify {
         http: &reqwest::Client,
         ids: &[String],
     ) -> Result<Vec<Track>, Error> {
-        let mut tracks = Vec::with_capacity(ids.len());
-        for id in ids {
-            tracks.push(self.track(http, id).await?);
-        }
-        Ok(tracks)
+        use futures::{StreamExt, stream};
+        let requests: Vec<_> = ids
+            .iter()
+            .enumerate()
+            .map(|(i, id)| async move { (i, self.track(http, id).await) })
+            .collect();
+        let mut results: Vec<_> = stream::iter(requests).buffer_unordered(4).collect().await;
+        results.sort_by_key(|(i, _)| *i);
+        results.into_iter().map(|(_, res)| res).collect()
     }
 
     pub(crate) async fn album(&self, http: &reqwest::Client, id: &str) -> Result<Album, Error> {
@@ -180,8 +184,8 @@ impl Spotify {
         let mut auth_retries = 0;
         let mut rediscoveries = 0;
         loop {
-            let hash = self.persisted_hash(http, operation).await?;
-            let session = self.session(http).await?;
+            let (hash, session) =
+                tokio::try_join!(self.persisted_hash(http, operation), self.session(http))?;
             let extensions = json!({ "persistedQuery": { "version": 1, "sha256Hash": hash } });
             let request = http
                 .post(PATHFINDER_URL)
@@ -197,6 +201,7 @@ impl Spotify {
                 .header(reqwest::header::REFERER, format!("{HOME}/"))
                 .header(reqwest::header::ORIGIN, HOME)
                 .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .header(reqwest::header::CONTENT_LENGTH, "0")
                 .body(Vec::new());
             let (status, body) = execute(request).await?;
             if status == 401 && auth_retries == 0 {
@@ -225,20 +230,29 @@ impl Spotify {
     }
 
     async fn session(&self, http: &reqwest::Client) -> Result<Session, Error> {
-        let mut state = self.state.lock().await;
-        if let Some(session) = state.session.as_ref().filter(|s| s.is_fresh()) {
-            return Ok(session.clone());
-        }
-        let secrets = match &mut state.secrets {
-            Some(existing) => existing,
-            None => {
-                let mut map = session::bundled_secrets();
-                session::refresh_secrets(http, &mut map).await;
-                state.secrets.insert(map)
+        let (secrets, fresh) = {
+            let mut state = self.state.lock().await;
+            if let Some(session) = state.session.as_ref().filter(|s| s.is_fresh()) {
+                return Ok(session.clone());
             }
+            let secrets = state
+                .secrets
+                .get_or_insert_with(session::bundled_secrets)
+                .clone();
+            (secrets, state.session.is_none())
         };
-        let session = session::fetch(http, secrets).await?;
-        state.session = Some(session.clone());
+        let session = match session::fetch(http, &secrets).await {
+            Ok(session) => session,
+            Err(_) if fresh => {
+                let mut refreshed = secrets;
+                session::refresh_secrets(http, &mut refreshed).await;
+                let fetched = session::fetch(http, &refreshed).await?;
+                self.state.lock().await.secrets = Some(refreshed);
+                fetched
+            }
+            Err(err) => return Err(err),
+        };
+        self.state.lock().await.session = Some(session.clone());
         Ok(session)
     }
 

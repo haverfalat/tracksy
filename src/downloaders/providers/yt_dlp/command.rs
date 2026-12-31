@@ -78,6 +78,7 @@ pub(super) fn probe(config: &YtDlpConfig, source: &Source, options: &DownloadOpt
     let mut command = base(config, options);
     command.args([
         "--simulate",
+        "--no-warnings",
         "--no-check-formats",
         "--retries",
         "0",
@@ -93,6 +94,7 @@ pub(super) fn stream(config: &YtDlpConfig, source: &Source, options: &DownloadOp
     let mut command = base(config, options);
     command.args([
         "--simulate",
+        "--no-warnings",
         "--no-check-formats",
         "--retries",
         "0",
