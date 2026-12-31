@@ -10,6 +10,25 @@ use lofty::TextEncoding;
 use std::io::Cursor;
 use std::path::Path;
 
+fn square_cover(bytes: Vec<u8>) -> Vec<u8> {
+    let Ok(img) = image::load_from_memory(&bytes) else {
+        return bytes;
+    };
+    let (w, h) = (img.width(), img.height());
+    if w == h || w == 0 || h == 0 {
+        return bytes;
+    }
+    let side = w.min(h);
+    let cropped = img.crop_imm((w - side) / 2, (h - side) / 2, side, side);
+    let mut out = Vec::new();
+    let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92);
+    if cropped.to_rgb8().write_with_encoder(encoder).is_ok() && !out.is_empty() {
+        out
+    } else {
+        bytes
+    }
+}
+
 async fn fetch_cover(client: &Tracksy, url: &str) -> Option<Vec<u8>> {
     if let Some(cached) = client.cover_cache.lock().await.get(url).cloned() {
         return cached;
@@ -91,9 +110,13 @@ pub async fn write(
         if let Some(number) = number.and_then(|n| u32::try_from(n).ok()) {
             tag.set_track(number);
         }
-        if let Some(image) = image
-            && let Ok(mut picture) = Picture::from_reader(&mut Cursor::new(image))
+        let cover = image.or_else(|| tag.pictures().first().map(|p| p.data().to_vec()));
+        if let Some(raw) = cover
+            && let Ok(mut picture) = Picture::from_reader(&mut Cursor::new(square_cover(raw)))
         {
+            while !tag.pictures().is_empty() {
+                tag.remove_picture(0);
+            }
             picture.set_pic_type(PictureType::CoverFront);
             tag.push_picture(picture);
         }
@@ -163,5 +186,16 @@ mod tests {
         let reread = Probe::open(&mp3).unwrap().read().unwrap();
         let reread_tag = reread.primary_tag().unwrap();
         assert_eq!(reread_tag.title().as_deref(), Some("Blinding Lights"));
+    }
+
+    #[test]
+    fn crops_landscape_cover_to_square() {
+        let img = image::RgbImage::new(320, 180);
+        let mut raw = Vec::new();
+        img.write_to(&mut Cursor::new(&mut raw), image::ImageFormat::Png)
+            .unwrap();
+        let squared = square_cover(raw);
+        let decoded = image::load_from_memory(&squared).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (180, 180));
     }
 }
