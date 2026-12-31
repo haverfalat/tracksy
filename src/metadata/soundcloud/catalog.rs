@@ -1,4 +1,4 @@
-use super::{Soundcloud, User, parse};
+use super::{Soundcloud, User, parse_playable};
 use crate::{Error, Item, Kind};
 use serde_json::Value;
 
@@ -44,7 +44,7 @@ impl Soundcloud {
         let rows = self.paginate(http, url, limit).await?;
         Ok(rows
             .iter()
-            .filter_map(|row| parse(row, Kind::Track, None, None).ok())
+            .filter_map(|row| parse_playable(row, Kind::Track))
             .collect())
     }
 

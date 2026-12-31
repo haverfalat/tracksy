@@ -5,7 +5,7 @@ mod parser;
 mod resolve;
 mod search;
 use crate::Error;
-pub(crate) use parser::parse;
+pub(crate) use parser::{parse, parse_playable};
 
 #[derive(Clone, Default)]
 pub(crate) struct Soundcloud {
