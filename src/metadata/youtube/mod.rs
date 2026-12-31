@@ -4,6 +4,7 @@ mod playlist;
 use super::json::get_json;
 use crate::{Error, Item, Kind};
 pub(crate) use oembed::oembed;
+pub(crate) use parser::split_upload_title;
 pub(crate) use playlist::playlist;
 use serde_json::Value;
 

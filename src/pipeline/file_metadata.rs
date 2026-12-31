@@ -31,7 +31,12 @@ pub async fn fill(track: &mut Item, path: &Path) -> Result<(), String> {
     if let Some(title) = title {
         track.title = title;
     }
-    if let Some(artist) = artist {
+    if let Some((parsed_artist, parsed_title)) =
+        crate::metadata::youtube::split_upload_title(&track.title)
+    {
+        track.artists = vec![parsed_artist];
+        track.title = parsed_title;
+    } else if let Some(artist) = artist {
         track.artists = artist.split(';').map(|s| s.trim().to_owned()).collect();
     }
     if track.album.is_none() {

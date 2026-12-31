@@ -95,10 +95,18 @@ pub(super) fn parse(row: &Value, kind: Kind) -> Result<Item, Error> {
         .and_then(Value::as_array)
         .and_then(|v| v.last())
         .and_then(|v| string(v, "/url"));
+    let mut title = string(title_run, "/text").ok_or(Error::InvalidResponse)?;
+    if kind == Kind::Track
+        && artists.is_empty()
+        && let Some((artist, song)) = split_upload_title(&title)
+    {
+        artists.push(artist);
+        title = song;
+    }
     Ok(Item {
         release_date: None,
         kind,
-        title: string(title_run, "/text").ok_or(Error::InvalidResponse)?,
+        title,
         artists,
         album,
         duration_ms,
@@ -110,6 +118,19 @@ pub(super) fn parse(row: &Value, kind: Kind) -> Result<Item, Error> {
             url,
         }],
     })
+}
+
+pub(crate) fn split_upload_title(raw: &str) -> Option<(String, String)> {
+    for sep in [" - ", " – ", " — "] {
+        if let Some((left, right)) = raw.split_once(sep) {
+            let artist = left.trim();
+            let title = right.trim();
+            if !artist.is_empty() && !title.is_empty() {
+                return Some((artist.to_owned(), title.to_owned()));
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]
