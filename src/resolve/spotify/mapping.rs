@@ -1,7 +1,7 @@
-use crate::metadata::spotify::{pad_id, track_source};
+use crate::metadata::spotify::{Track, pad_id, track_source};
 use crate::{Error, Item, Kind};
 
-pub(super) fn track(track: &spotify_anon::Track) -> Result<Item, Error> {
+pub(super) fn track(track: &Track) -> Result<Item, Error> {
     let id = track.id().ok_or(Error::InvalidResponse)?;
     Ok(Item {
         release_date: track.album.as_ref().and_then(|album| {

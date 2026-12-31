@@ -88,3 +88,18 @@ pub(super) fn probe(config: &YtDlpConfig, source: &Source, options: &DownloadOpt
     ]);
     command
 }
+
+pub(super) fn stream(config: &YtDlpConfig, source: &Source, options: &DownloadOptions) -> Command {
+    let mut command = base(config, options);
+    command.args([
+        "--simulate",
+        "--no-check-formats",
+        "--retries",
+        "0",
+        "--print",
+        "%(.{url,ext,acodec,abr,tbr,duration,protocol,http_headers})j",
+        "--",
+        &source.url,
+    ]);
+    command
+}

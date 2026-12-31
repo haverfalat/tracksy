@@ -4,15 +4,18 @@
 [![Release](https://img.shields.io/github/v/release/haverfalat/tracksy)](https://github.com/haverfalat/tracksy/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/tracksy)](https://pypi.org/project/tracksy/)
 [![npm](https://img.shields.io/npm/v/tracksy)](https://www.npmjs.com/package/tracksy)
+[![crates.io](https://img.shields.io/crates/v/tracksy)](https://crates.io/crates/tracksy)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **All-in-one music downloader, metadata engine, and synced lyrics toolkit for CLI, Python, Node.js, and Rust.** Powered by a single Rust core, with no API keys required.
 
 ![Tracksy CLI Demo](docs/assets/demo.gif)
 
-- **Download music:** Grab tracks, albums, playlists, or full artist discographies (MP3, FLAC, M4A, Opus, WAV, and more) with high-res cover art, pure-Rust tags, and embedded synced lyrics.
-- **Search and resolve metadata:** Query Spotify, Deezer, SoundCloud, YouTube Music, Apple Music / iTunes, and MusicBrainz concurrently, deduplicate matches, and collect every platform link and ISRC in one object.
+- **Download and stream music:** Grab tracks, albums, playlists, or full artist discographies (MP3, FLAC, M4A, Opus, WAV, and more) with high-res cover art and pure-Rust tags, or resolve direct playable audio stream URLs (`stream` / `streamSource`) in Python, Node.js, and Rust for music player backends.
+- **Search and resolve metadata:** Query Spotify, Deezer, SoundCloud, YouTube Music, Apple Music / iTunes, and MusicBrainz concurrently, deduplicate matches, and collect every platform link, release date, and ISRC in one object.
 - **Fetch synced lyrics:** Pull word-timed TTML, line-synced LRC, and plain lyrics from 6 no-auth providers, saved as `.lrc` sidecars or embedded directly in audio files.
+
+> **Building a music player?** Tracksy works out of the box as a local or self-hosted music player backend: search and deduplicate tracks, resolve Spotify/YouTube Music/SoundCloud/Deezer/Apple Music/MusicBrainz links, get playable audio stream URLs with required HTTP headers (`stream`), fetch word-timed lyrics (`lyrics`), and save tagged offline files (`download`) from one Rust, Python, or Node.js client with zero API keys.
 
 ---
 
@@ -53,8 +56,10 @@ pip install tracksy
 import tracksy
 
 client = tracksy.Tracksy()
-results = client.search("The Weeknd Blinding Lights")
-lyrics = client.lyrics({"title": "Blinding Lights", "artist": "The Weeknd", "durationMs": 200000})
+track = client.search("The Weeknd Blinding Lights")["items"][0]
+stream = client.stream(track)["stream"]          # playable audio URL + headers
+lyrics = client.lyrics(track)                    # word-timed TTML / line-synced LRC
+print(stream["url"], stream["mimeType"])
 print(lyrics["lrc"])
 ```
 
@@ -72,8 +77,10 @@ npm install tracksy
 import { Tracksy } from "tracksy";
 
 const client = new Tracksy();
-const results = await client.search("The Weeknd Blinding Lights");
-const lyrics = await client.lyrics({ title: "Blinding Lights", artist: "The Weeknd", durationMs: 200000 });
+const { items } = await client.search("The Weeknd Blinding Lights");
+const { stream } = await client.stream(items[0]); // playable audio URL + headers
+const lyrics = await client.lyrics(items[0]);     // word-timed TTML / line-synced LRC
+console.log(stream?.url, stream?.mimeType);
 console.log(lyrics?.lrc);
 ```
 
@@ -84,13 +91,15 @@ API reference and TypeScript types: **[JavaScript Guide](docs/javascript.md)**
 ## Rust
 
 ```sh
-cargo add --git https://github.com/haverfalat/tracksy tracksy
+cargo add tracksy
 ```
 
 ```rust
 let client = tracksy::Tracksy::new()?;
 let results = client.search("The Weeknd Blinding Lights", tracksy::Kind::Track, 5, "US", tracksy::METADATA_PROVIDERS).await?;
-let lyrics = client.lyrics_for_track(&results.items[0], None).await;
+let track = &results.items[0];
+let stream = client.stream(track, &client.config().download).await?;
+let lyrics = client.lyrics_for_track(track, None).await;
 ```
 
 Modules, `Tracksy` methods, and config structs: **[Rust Guide](docs/rust.md)**
@@ -116,6 +125,7 @@ Modules, `Tracksy` methods, and config structs: **[Rust Guide](docs/rust.md)**
 | --- | --- | --- | --- | --- |
 | No API keys required | Yes | Yes | Spotify app creds | Yes |
 | Multi-catalog search & dedup | Yes | No | Spotify only | No |
+| Playable stream URL API (library) | Yes | CLI / Python | No | No |
 | Word-timed TTML + LRC lyrics | Yes | No | Basic | LRC only |
 | CLI + Python + Node.js + Rust | Yes | CLI / Python | CLI / Python | CLI / Python |
 | Pure-Rust tagging & cover art | Yes | via ffmpeg | via mutagen | No |

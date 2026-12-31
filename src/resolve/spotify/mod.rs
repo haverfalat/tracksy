@@ -2,7 +2,7 @@ mod mapping;
 mod playlist;
 use super::{Link, Resolved, ResourceKind, truncate_tracks};
 use crate::Error;
-use crate::metadata::spotify::pad_id;
+use crate::metadata::spotify::{Album, Spotify, gid_to_id, pad_id};
 use futures::{StreamExt, stream};
 use std::collections::HashSet;
 
@@ -14,20 +14,21 @@ pub(super) async fn resolve(
     link: &Link,
     limit: Option<usize>,
 ) -> Result<Resolved, Error> {
-    let client = tracksy.spotify.client();
+    let client = &tracksy.spotify;
+    let http = &tracksy.http;
     let (title, mut tracks, mut limited) = match link.kind {
-        ResourceKind::Playlist => return playlist::resolve(&tracksy.http, &link.id, limit).await,
+        ResourceKind::Playlist => return playlist::resolve(http, &link.id, limit).await,
         ResourceKind::Track => {
-            let track = client.track(&link.id).await?;
+            let track = client.track(http, &link.id).await?;
             (track.name.clone(), vec![mapping::track(&track)?], false)
         }
         ResourceKind::Album => {
-            let album = client.album(&link.id).await?;
-            let (tracks, more) = album_tracks(client, &album, limit).await?;
+            let album = client.album(http, &link.id).await?;
+            let (tracks, more) = album_tracks(client, http, &album, limit).await?;
             (album.name.clone(), tracks, more)
         }
         ResourceKind::Artist => {
-            let artist = client.artist(&link.id).await?;
+            let artist = client.artist(http, &link.id).await?;
             let mut ids = Vec::new();
             let mut seen = HashSet::new();
             for group in artist
@@ -38,7 +39,7 @@ pub(super) async fn resolve(
                 .chain(&artist.appears_on_group)
             {
                 for reference in &group.album {
-                    let id = spotify_anon::model::gid_to_id(&reference.gid)
+                    let id = gid_to_id(&reference.gid)
                         .map(|id| pad_id(&id))
                         .ok_or(Error::InvalidResponse)?;
                     if seen.insert(id.clone()) {
@@ -54,8 +55,8 @@ pub(super) async fn resolve(
                 let requests: Vec<_> = batch
                     .iter()
                     .map(|id| async move {
-                        let album = client.album(id).await?;
-                        let (mapped, more) = album_tracks(client, &album, limit).await?;
+                        let album = client.album(http, id).await?;
+                        let (mapped, more) = album_tracks(client, http, &album, limit).await?;
                         let matching: Vec<_> = mapped
                             .into_iter()
                             .filter(|track| {
@@ -97,8 +98,9 @@ pub(super) async fn resolve(
 }
 
 async fn album_tracks(
-    client: &spotify_anon::AsyncSpotify,
-    album: &spotify_anon::Album,
+    client: &Spotify,
+    http: &reqwest::Client,
+    album: &Album,
     limit: Option<usize>,
 ) -> Result<(Vec<crate::Item>, bool), Error> {
     let mut ids: Vec<_> = album
@@ -113,7 +115,7 @@ async fn album_tracks(
         ids.truncate(cap);
     }
     let tracks = client
-        .tracks(ids)
+        .tracks(http, &ids)
         .await?
         .iter()
         .map(mapping::track)

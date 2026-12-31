@@ -19,5 +19,5 @@ pub enum Error {
     #[error("Spotify anonymous client does not support album search")]
     UnsupportedSearch,
     #[error("Spotify request failed: {0}")]
-    Spotify(#[from] spotify_anon::Error),
+    Spotify(String),
 }

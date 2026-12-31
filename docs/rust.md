@@ -6,7 +6,7 @@
 
 ```toml
 [dependencies]
-tracksy = { git = "https://github.com/haverfalat/tracksy", default-features = false }
+tracksy = { version = "0.1", default-features = false }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -105,7 +105,7 @@ async fn main() -> Result<(), tracksy::Error> {
 | **Construction** | `Tracksy::new()`, `Tracksy::with_timeout(dur)`, `Tracksy::from_config(config)`, `config()`, `info()` |
 | **Search and Metadata** | `search(...)`, `resolve_query(&req)`, `resolve_artist(name, max)`, `resolve_artist_with_providers(name, max, providers)`, `resolve_link(url, max)`, `enrich_track(item, country)`, `enrich_track_with_providers(item, country, providers)` |
 | **Lyrics** | `lyrics(&query, providers)`, `try_lyrics(&query, providers)`, `lyrics_for_track(&item, providers)` |
-| **Downloading** | `register_downloader(cfg)`, `register_download_provider(provider)`, `downloaders()`, `download_candidates(&item, &opts)`, `download(&item, &opts)`, `download_source(&source, &opts)`, `download_collection(items, collection, &opts)`, `download_resolved(&resolved, &opts)`, `run(&req)` |
+| **Streaming and Downloading** | `stream(&item, &opts)`, `stream_source(&source, &opts)`, `register_downloader(cfg)`, `register_download_provider(provider)`, `downloaders()`, `download_candidates(&item, &opts)`, `download(&item, &opts)`, `download_source(&source, &opts)`, `download_collection(items, collection, &opts)`, `download_resolved(&resolved, &opts)`, `run(&req)` |
 
 ---
 

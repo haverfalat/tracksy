@@ -204,6 +204,41 @@ impl Tracksy {
     }
 
     #[pyo3(signature = (track, options=None))]
+    fn stream(
+        &self,
+        py: Python<'_>,
+        track: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let track: Item = depythonize(track).map_err(binding_error)?;
+        let options: DownloadOptions = match options {
+            Some(value) => depythonize(value).map_err(binding_error)?,
+            None => self.client.config().download.clone(),
+        };
+        let result = py.allow_threads(|| self.runtime.block_on(self.client.stream(&track, &options)));
+        to_python(py, &result.map_err(binding_error)?)
+    }
+
+    #[pyo3(signature = (source, options=None))]
+    fn stream_source(
+        &self,
+        py: Python<'_>,
+        source: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let source: Source = depythonize(source).map_err(binding_error)?;
+        let options: DownloadOptions = match options {
+            Some(value) => depythonize(value).map_err(binding_error)?,
+            None => self.client.config().download.clone(),
+        };
+        let result = py.allow_threads(|| {
+            self.runtime
+                .block_on(self.client.stream_source(&source, &options))
+        });
+        to_python(py, &result.map_err(binding_error)?)
+    }
+
+    #[pyo3(signature = (track, options=None))]
     fn download_candidates(
         &self,
         py: Python<'_>,

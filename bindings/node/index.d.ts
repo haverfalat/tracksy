@@ -17,6 +17,23 @@ export interface LyricsResult {
   };
 }
 
+export interface StreamInfo {
+  downloader: string;
+  source: { provider: string; id: string; url: string };
+  url: string;
+  mimeType: string | null;
+  extension: string | null;
+  codec: string | null;
+  bitrateKbps: number | null;
+  durationMs: number | null;
+  headers?: Record<string, string>;
+}
+
+export interface StreamOutcome {
+  stream: StreamInfo | null;
+  failures: Array<{ downloader: string; source: { provider: string; id: string; url: string }; message: string }>;
+}
+
 export interface ClientConfig {
   providers?: string[];
   sources?: string[];
@@ -50,6 +67,8 @@ export declare class Tracksy {
   config(): ClientConfig
   download(track: any, options?: any | undefined | null): Promise<any>
   downloadSource(source: any, options?: any | undefined | null): Promise<any>
+  stream(track: any, options?: any | undefined | null): Promise<StreamOutcome>
+  streamSource(source: any, options?: any | undefined | null): Promise<StreamOutcome>
   registerDownloader(config: any): void
   downloaders(): any
   downloadCandidates(track: any, options?: any | undefined | null): any

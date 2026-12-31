@@ -1339,9 +1339,7 @@ checksum = "eddd3ca559203180a307f12d114c268abf583f59b03cb906fd0b3ff8646c1147"
 dependencies = [
  "base64 0.22.1",
  "bytes",
- "futures-channel",
  "futures-core",
- "futures-util",
  "http",
  "http-body",
  "http-body-util",
@@ -1533,6 +1531,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sha2"
+version = "0.10.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.2.17",
+ "digest",
+]
+
+[[package]]
 name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1574,21 +1583,6 @@ checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "spotify-anon"
-version = "0.2.1"
-source = "git+https://github.com/rohambob212/spotify-anon?rev=c3772b566964d747f2d8ebca8f241d314adba321#c3772b566964d747f2d8ebca8f241d314adba321"
-dependencies = [
- "base64 0.22.1",
- "hmac",
- "reqwest",
- "serde",
- "serde_json",
- "sha1",
- "thiserror",
- "tokio",
 ]
 
 [[package]]
@@ -1757,6 +1751,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "totp-lite"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f8e43134db17199f7f721803383ac5854edd0d3d523cc34dba321d6acfbe76c3"
+dependencies = [
+ "digest",
+ "hmac",
+ "sha1",
+ "sha2",
+]
+
+[[package]]
 name = "tower"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1826,8 +1832,10 @@ checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 name = "tracksy"
 version = "0.1.8"
 dependencies = [
+ "base64 0.22.1",
  "clap",
  "console",
+ "data-encoding",
  "dirs",
  "futures",
  "indicatif",
@@ -1837,10 +1845,10 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
- "spotify-anon",
  "tempfile",
  "thiserror",
  "tokio",
+ "totp-lite",
  "unicode-normalization",
 ]
 

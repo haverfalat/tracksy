@@ -93,7 +93,7 @@ async fn spotify_artist(
     name: &str,
     limit: Option<usize>,
 ) -> Result<Option<(String, Vec<Item>)>, Error> {
-    let Some((id, artist)) = tracksy.spotify.find_artist(name).await? else {
+    let Some((id, artist)) = tracksy.spotify.find_artist(&tracksy.http, name).await? else {
         return Ok(None);
     };
     let link = Link {

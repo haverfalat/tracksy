@@ -79,10 +79,12 @@ const client = new Tracksy({
 | --- | --- |
 | `await client.lyrics(trackOrQuery, options?)` | Accepts a resolved `Item` or `{ title, artist, album?, durationMs?, isrc?, spotifyId?, appleMusicId? }`. `options`: `{ providers?: LyricsProvider[] }`. Returns `null` or `LyricsResult` (see [Lyrics Guide](lyrics.md#response-schema)). |
 
-### Downloading
+### Streaming and Downloading
 
 | Method | Description |
 | --- | --- |
+| `await client.stream(track, options?)` | Resolve a direct playable audio stream URL without downloading. Returns `{ stream: StreamInfo \| null, failures }`. |
+| `await client.streamSource(source, options?)` | Resolve a direct playable audio stream URL for a single `{ provider, id, url }` source. |
 | `client.downloadCandidates(track, options?)` | List compatible downloader routes without downloading. |
 | `await client.download(track, options?)` | Download a single `Item`. |
 | `await client.downloadSource(source, options?)` | Download a direct `{ provider, id, url }` source. |

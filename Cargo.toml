@@ -3,6 +3,22 @@ name = "tracksy"
 version = "0.1.8"
 edition = "2024"
 description = "All-in-one music downloader, metadata engine, and synced lyrics toolkit for CLI, Python, Node.js, and Rust."
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/haverfalat/tracksy"
+keywords = ["music", "lyrics", "lrc", "metadata", "downloader"]
+categories = ["multimedia::audio", "command-line-utilities", "api-bindings"]
+exclude = [
+    "/bindings/**",
+    "/docs/assets/**",
+    "/poc/**",
+    "/unofficial-client/**",
+    "/package.json",
+    "/package-lock.json",
+    "/install.sh",
+    "/install.ps1",
+    "/.github/**",
+]
 
 [features]
 default = ["cli"]
@@ -18,7 +34,7 @@ clap = { version = "4", features = ["derive"], optional = true }
 indicatif = { version = "0.18", optional = true }
 console = { version = "0.16", optional = true }
 unicode-normalization = "0.1"
-spotify-anon = { git = "https://github.com/rohambob212/spotify-anon", rev = "c3772b566964d747f2d8ebca8f241d314adba321", features = ["async"] }
+base64 = "0.22"
 futures = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip", "brotli"] }
 serde = { version = "1", features = ["derive"] }
@@ -31,6 +47,8 @@ dirs = { version = "6", optional = true }
 roxmltree = "0.21.3"
 lrc = "0.2.0"
 lofty = "0.26.0"
+totp-lite = "2.0.1"
+data-encoding = "2.12.0"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }

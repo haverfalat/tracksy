@@ -115,7 +115,7 @@ impl Tracksy {
                     .expect("private semaphore stays open");
                 metadata::youtube::search(&self.http, query, kind, limit, country).await
             }
-            Provider::Spotify => self.spotify.search(query, kind, limit).await,
+            Provider::Spotify => self.spotify.search(&self.http, query, kind, limit).await,
             Provider::Musicbrainz => self.musicbrainz.search(&self.http, query, kind, limit).await,
             _ => Err(Error::UnsupportedProvider(provider)),
         }

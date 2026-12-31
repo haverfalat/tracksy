@@ -1,7 +1,7 @@
 use super::{Registered, Registry, planning::check_track};
 use crate::downloaders::{
     AudioQuality, DownloadError, DownloadFailure, DownloadOptions, DownloadOutcome,
-    DownloadProgress, output,
+    DownloadProgress, StreamOutcome, output,
 };
 use crate::{Item, Source};
 use futures::{StreamExt, stream};
@@ -49,6 +49,89 @@ impl Registry {
     ) -> Result<DownloadOutcome, DownloadError> {
         self.download_sources(std::slice::from_ref(source), options)
             .await
+    }
+
+    pub async fn stream(
+        &self,
+        item: &Item,
+        options: &DownloadOptions,
+    ) -> Result<StreamOutcome, DownloadError> {
+        check_track(item)?;
+        self.stream_sources(&item.sources, options).await
+    }
+
+    pub async fn stream_source(
+        &self,
+        source: &Source,
+        options: &DownloadOptions,
+    ) -> Result<StreamOutcome, DownloadError> {
+        self.stream_sources(std::slice::from_ref(source), options)
+            .await
+    }
+
+    async fn stream_sources(
+        &self,
+        sources: &[Source],
+        options: &DownloadOptions,
+    ) -> Result<StreamOutcome, DownloadError> {
+        let plan = self.plan(sources, options)?;
+        if plan.is_empty() {
+            return Err(DownloadError::NoCompatibleSource);
+        }
+        let deadline = output::deadline(options);
+        let mut failures = Vec::new();
+        let mut remaining = plan.into_iter();
+        while let Some((provider, source)) = remaining.next() {
+            let now = Instant::now();
+            let budget = deadline.saturating_duration_since(now);
+            if budget.is_zero() {
+                if failures.is_empty() {
+                    return Err(DownloadError::Timeout);
+                }
+                break;
+            }
+            let attempt_deadline = if options.fallback && remaining.len() > 0 {
+                now + budget / (remaining.len() as u32 + 1)
+            } else {
+                deadline
+            };
+            match timeout_at(attempt_deadline, provider.stream(&source, options)).await {
+                Ok(Ok(Some(stream))) => {
+                    return Ok(StreamOutcome {
+                        stream: Some(stream),
+                        failures,
+                    });
+                }
+                Ok(Ok(None)) => {
+                    failures.push(DownloadFailure {
+                        downloader: provider.info().id,
+                        source,
+                        message: "adapter does not support direct stream URLs".into(),
+                    });
+                }
+                Ok(Err(error)) => {
+                    failures.push(DownloadFailure {
+                        downloader: provider.info().id,
+                        source,
+                        message: error.to_string(),
+                    });
+                }
+                Err(_) => {
+                    failures.push(DownloadFailure {
+                        downloader: provider.info().id,
+                        source,
+                        message: DownloadError::Timeout.to_string(),
+                    });
+                }
+            }
+            if !options.fallback {
+                break;
+            }
+        }
+        Ok(StreamOutcome {
+            stream: None,
+            failures,
+        })
     }
 
     async fn rank(

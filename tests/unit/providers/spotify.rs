@@ -19,9 +19,10 @@ fn maps_search_metadata_to_shared_schema() {
 #[tokio::test]
 async fn album_search_reports_unsupported_without_starting_client() {
     let spotify = Spotify::default();
+    let http = reqwest::Client::new();
     assert!(matches!(
-        spotify.search("Discovery", Kind::Album, 5).await,
+        spotify.search(&http, "Discovery", Kind::Album, 5).await,
         Err(Error::UnsupportedSearch)
     ));
-    assert!(spotify.client.get().is_none());
+    assert!(spotify.state.lock().await.session.is_none());
 }

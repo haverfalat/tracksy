@@ -1,6 +1,6 @@
 use super::{
     DownloadCandidate, DownloadError, DownloadOptions, DownloadOutcome, DownloadProvider,
-    DownloaderConfig, DownloaderInfo,
+    DownloaderConfig, DownloaderInfo, StreamOutcome,
 };
 use crate::{Item, Source, Tracksy};
 
@@ -42,5 +42,23 @@ impl Tracksy {
         options: &DownloadOptions,
     ) -> Result<DownloadOutcome, DownloadError> {
         self.downloaders.download_source(source, options).await
+    }
+
+    /// Resolve a direct playable audio stream URL for a track without downloading it.
+    pub async fn stream(
+        &self,
+        item: &Item,
+        options: &DownloadOptions,
+    ) -> Result<StreamOutcome, DownloadError> {
+        self.downloaders.stream(item, options).await
+    }
+
+    /// Resolve a direct playable audio stream URL for a single source without downloading it.
+    pub async fn stream_source(
+        &self,
+        source: &Source,
+        options: &DownloadOptions,
+    ) -> Result<StreamOutcome, DownloadError> {
+        self.downloaders.stream_source(source, options).await
     }
 }

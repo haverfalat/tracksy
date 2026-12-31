@@ -14,7 +14,7 @@ pub use config::{DownloaderConfig, LucidaConfig, YtDlpConfig};
 pub use error::DownloadError;
 pub use models::{
     DownloadCandidate, DownloadFailure, DownloadOutcome, DownloadResult, DownloadedFile,
-    DownloaderInfo,
+    DownloaderInfo, StreamInfo, StreamOutcome,
 };
 pub use options::{AudioFormat, AudioQuality, DownloadOptions};
 pub use progress::DownloadProgress;
@@ -44,6 +44,16 @@ pub trait DownloadProvider: Send + Sync {
     ) -> BoxFuture<'a, Option<SourceQuality>> {
         Box::pin(async { None })
     }
+
+    /// Optional direct playable audio stream resolution for music player backends.
+    fn stream<'a>(
+        &'a self,
+        _source: &'a Source,
+        _options: &'a DownloadOptions,
+    ) -> BoxFuture<'a, Result<Option<StreamInfo>, DownloadError>> {
+        Box::pin(async { Ok(None) })
+    }
+
     fn download<'a>(
         &'a self,
         source: &'a Source,

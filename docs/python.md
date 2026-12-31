@@ -79,10 +79,12 @@ client = tracksy.Tracksy({
 | --- | --- |
 | `client.lyrics(track_or_query, options=None)` | Accepts a resolved track dict or `{"title", "artist", "album"?, "durationMs"?, "isrc"?, "spotifyId"?, "appleMusicId"?}`. `options`: `{"providers": list[str]}`. Returns `None` or a lyrics dict (see [Lyrics Guide](lyrics.md#response-schema)). |
 
-### Downloading
+### Streaming and Downloading
 
 | Method | Description |
 | --- | --- |
+| `client.stream(track, options=None)` | Resolve a direct playable audio stream URL without downloading. Returns `{"stream": {"downloader", "source", "url", "mimeType", "extension", "codec", "bitrateKbps", "durationMs", "headers"} \| None, "failures": [...]}`. |
+| `client.stream_source(source, options=None)` | Resolve a direct playable audio stream URL for a single `{"provider", "id", "url"}` source. |
 | `client.download_candidates(track, options=None)` | List compatible downloader routes without downloading. |
 | `client.download(track, options=None)` | Download a single track dict. |
 | `client.download_source(source, options=None)` | Download a direct `{"provider", "id", "url"}` source. |
