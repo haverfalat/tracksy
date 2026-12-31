@@ -2,7 +2,13 @@
 
 [README](../README.md) | [CLI](cli.md) | [Python](python.md) | [JavaScript](javascript.md) | **Rust** | [Lyrics](lyrics.md)
 
-## Add Dependency
+## Installation
+
+```sh
+cargo add tracksy --no-default-features
+```
+
+Or in `Cargo.toml`:
 
 ```toml
 [dependencies]
@@ -11,62 +17,32 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
 > [!NOTE]
-> Disable default features when embedding `tracksy` as a library so CLI-only dependencies (`clap`, `indicatif`, `console`, `dirs`) are not compiled.
+> Disable default features when embedding `tracksy` as a library so CLI-only dependencies (`clap`, `indicatif`, `console`, `dirs`) are not compiled. `yt-dlp` and `ffmpeg` are only needed on `PATH` for audio downloads and YouTube Music stream URLs (SoundCloud stream URLs resolve natively over HTTP).
 
 ---
 
-## Quick Example
+## Defaults and Configuration
 
-`Tracksy::new()` enables everything by default (the same as `Tracksy::from_config(ClientConfig::default())`): all 6 metadata providers, all 6 no-auth lyrics providers, `yt-dlp` and `lucida` downloaders, cross-platform enrichment, MP3 320 kbps at best quality, fallback retries, and automatic lyrics embedding. Override `ClientConfig` only when you want to disable or customize something.
+`Tracksy::new()` enables everything out of the box (equivalent to `Tracksy::from_config(ClientConfig::default())`):
 
-```rust
-use tracksy::lyrics::LyricsQuery;
-use tracksy::Tracksy;
+| Setting | Default |
+| --- | --- |
+| `providers` | All 6 catalogs: `Deezer`, `Itunes`, `Soundcloud`, `YoutubeMusic`, `Spotify`, `Musicbrainz` |
+| `downloaders` | `yt-dlp` and `lucida` |
+| `sources` | All supported downloader platforms (`Soundcloud`, `YoutubeMusic`, plus `lucida` platforms) |
+| `country` | `"US"` |
+| `search_timeout_ms` | `8000` |
+| `search_limit` | `10` per provider |
+| `jobs` | Available CPU count, clamped to `1..=8` |
+| `enrich` | `true` |
+| `download.directory` | `"downloads"` |
+| `download.format` | `AudioFormat::Mp3` (320 kbps at `AudioQuality::Best`) |
+| `download.fallback` | `true` |
+| `lyrics.providers` | All 6 no-auth providers (`BetterLyrics`, `LrcRed`, `Lrclib`, `BiniLyrics`, `Unison`, `Megalobiz`) |
+| `lyrics.embed` | `true` |
+| `lyrics.save_lrc` | `false` |
 
-#[tokio::main]
-async fn main() -> Result<(), tracksy::Error> {
-    let client = Tracksy::new()?;
-
-    // 1. Search across all providers (auto-deduplicated)
-    let results = client
-        .search(
-            "Daft Punk One More Time",
-            tracksy::Kind::Track,
-            10,
-            "US",
-            &client.config().effective_providers(),
-        )
-        .await?;
-
-    // 2. Get a playable stream URL or fetch synced lyrics from a resolved track
-    if let Some(track) = results.items.first() {
-        let stream = client.stream(track, &client.config().download).await?;
-        let lyrics = client.lyrics_for_track(track, None).await;
-        println!("{:?}", stream.stream.map(|s| (s.url, s.mime_type)));
-        println!("{:?}", lyrics.map(|l| (l.provider, l.sync)));
-    }
-
-    // 3. Query lyrics directly
-    let lyrics = client
-        .lyrics(
-            &LyricsQuery {
-                title: "Blinding Lights".into(),
-                artist: "The Weeknd".into(),
-                duration_ms: Some(200_000),
-                ..Default::default()
-            },
-            None,
-        )
-        .await;
-    println!("{:?}", lyrics.map(|l| l.lrc));
-
-    Ok(())
-}
-```
-
-### Custom Configuration
-
-Only pass the fields you want to override; `..Default::default()` keeps everything else enabled.
+Override only the fields you want to change using struct update syntax (`..Default::default()`):
 
 ```rust
 use tracksy::config::ClientConfig;
@@ -74,14 +50,13 @@ use tracksy::downloaders::{AudioFormat, AudioQuality, DownloadOptions};
 use tracksy::lyrics::LyricsConfig;
 use tracksy::{SourcePlatform, Tracksy};
 
-let config = ClientConfig {
+let client = Tracksy::from_config(ClientConfig {
     providers: Some(vec![
         SourcePlatform::Deezer,
         SourcePlatform::Spotify,
-        SourcePlatform::Musicbrainz,
         SourcePlatform::Soundcloud,
+        SourcePlatform::YoutubeMusic,
     ]),
-    sources: Some(vec![SourcePlatform::Soundcloud, SourcePlatform::YoutubeMusic]),
     download: DownloadOptions {
         directory: "./music".into(),
         format: AudioFormat::Flac,
@@ -93,23 +68,144 @@ let config = ClientConfig {
         ..Default::default()
     },
     ..Default::default()
-};
-
-let client = Tracksy::from_config(config)?;
+})?;
 ```
 
 ---
 
-## Module Overview
+## Core Workflows
 
-| Module | Responsibility |
+### 1. Search and Deduplicate
+
+```rust
+use tracksy::{Kind, METADATA_PROVIDERS, Tracksy};
+
+let client = Tracksy::new()?;
+let res = client
+    .search("Daft Punk One More Time", Kind::Track, 10, "US", METADATA_PROVIDERS)
+    .await?;
+
+for item in &res.items {
+    println!(
+        "{} - {} | ISRC: {:?} | Date: {:?} | Sources: {}",
+        item.artists.join(", "),
+        item.title,
+        item.isrc,
+        item.release_date,
+        item.sources.len(),
+    );
+}
+for failure in &res.failures {
+    eprintln!("Provider {:?} failed: {}", failure.provider, failure.message);
+}
+```
+
+### 2. Resolve Playlists, Albums, Artists, and Direct Links
+
+`resolve_link` accepts any public track, album, artist, or playlist URL from Spotify, SoundCloud, YouTube Music, Deezer, Apple Music, or MusicBrainz (including short share links):
+
+```rust
+let playlist = client
+    .resolve_link("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", Some(25))
+    .await?;
+println!("{} ({:?}, {} tracks)", playlist.title, playlist.kind, playlist.tracks.len());
+
+let discography = client.resolve_artist("Daft Punk", Some(50)).await?;
+println!("{} ({} tracks)", discography.title, discography.tracks.len());
+```
+
+### 3. Get Playable Audio Stream URLs (Music Player Backend)
+
+`stream` resolves a direct audio URL without downloading files to disk. SoundCloud tracks resolve natively over HTTP; YouTube Music falls back to `yt-dlp`. If a track only came from Spotify, Deezer, or Apple Music, call `enrich_track` first so it has a SoundCloud or YouTube Music source:
+
+```rust
+let mut track = res.items[0].clone();
+let outcome = match client.stream(&track, &client.config().download).await {
+    Ok(out) => out,
+    Err(_) => {
+        track = client.enrich_track(track, "US").await?;
+        client.stream(&track, &client.config().download).await?
+    }
+};
+
+if let Some(info) = outcome.stream {
+    println!("URL: {}", info.url);
+    println!("MIME: {:?} | Codec: {:?} | Bitrate: {:?} kbps", info.mime_type, info.codec, info.bitrate_kbps);
+    // Forward info.headers when fetching or proxying info.url
+    for (k, v) in &info.headers {
+        println!("Header: {k}: {v}");
+    }
+}
+```
+
+### 4. Fetch Word-Timed and Line-Synced Lyrics
+
+```rust
+use tracksy::lyrics::LyricsQuery;
+
+// From a resolved track (uses title, artist, album, duration, ISRC, Spotify/Apple IDs)
+if let Some(lyrics) = client.lyrics_for_track(&track, None).await {
+    println!("Provider: {:?} | Sync: {:?}", lyrics.provider, lyrics.sync);
+    for line in &lyrics.lines {
+        println!("[{:?}ms] {} ({} words)", line.start_ms, line.text, line.words.len());
+    }
+}
+
+// Or from a manual query
+let lyrics = client
+    .lyrics(
+        &LyricsQuery {
+            title: "Blinding Lights".into(),
+            artist: "The Weeknd".into(),
+            duration_ms: Some(200_000),
+            ..Default::default()
+        },
+        None,
+    )
+    .await;
+```
+
+### 5. Download Tracks or Collections with Progress
+
+```rust
+use tracksy::pipeline::{CollectionProgress, RunRequest};
+
+let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+let mut collection = client.config().collection_options();
+collection.progress = Some(tx);
+
+let logger = tokio::spawn(async move {
+    while let Some(event) = rx.recv().await {
+        if let CollectionProgress::TrackFinished { index, total, title, saved, error } = event {
+            println!("[{index}/{total}] {title}: saved={saved:?} error={error:?}");
+        }
+    }
+});
+
+let summary = client
+    .run(&RunRequest {
+        resolve: client.config().resolve_request("Daft Punk Discovery"),
+        collection,
+    })
+    .await?;
+logger.await?;
+println!("Completed: {}, Failed: {}", summary.summary.completed, summary.summary.failed);
+```
+
+---
+
+## Core Data Types
+
+| Type | Key Fields |
 | --- | --- |
-| `tracksy::config` | `ClientConfig`, `ClientInfo`, `default_downloaders`, shared option structs (`SearchOptions`, `ResolveOptions`, `EnrichOptions`, `LyricsOptions`, `LyricsInput`, `CollectionOverrides`, `RunOptions`) |
-| `tracksy::lyrics` | `Lyrics`, `LyricsQuery`, `LyricsConfig`, `LyricsProvider`, `SyncLevel`, `SpicyLyricsConfig`, `format` (TTML via `roxmltree`, LRC via `lrc`, plain), 6 no-auth providers + opt-in Spicy Lyrics |
-| `tracksy::resolve` | `resolve_artist`, `resolve_artist_with_providers`, `resolve_link`, `enrich_track`, `enrich_track_with_providers` (including MusicBrainz and Deezer ISRC lookups) |
-| `tracksy::downloaders` | `DownloadOptions`, `DownloaderConfig`, `YtDlpConfig`, `LucidaConfig`, `DownloadProvider` trait, registry, quality probing, and retries |
-| `tracksy::pipeline` | `ResolveRequest`, `CollectionOptions`, `RunRequest`, `Naming`, `download_collection`, `save_lyrics_only`, pure-Rust `lofty` tagging |
-| `tracksy::deduplicate` | Cross-platform ISRC + normalized metadata deduplication |
+| `Item` | `kind: Kind`, `title: String`, `artists: Vec<String>`, `album: Option<String>`, `duration_ms: Option<u64>`, `release_date: Option<String>`, `isrc: Option<String>`, `artwork_url: Option<String>`, `sources: Vec<Source>` |
+| `Source` | `provider: SourcePlatform`, `id: String`, `url: String` |
+| `SearchResult` | `items: Vec<Item>`, `failures: Vec<ProviderFailure>` |
+| `Resolved` | `title: String`, `kind: ResourceKind`, `tracks: Vec<Item>`, `limited: bool` |
+| `StreamOutcome` | `stream: Option<StreamInfo>`, `failures: Vec<DownloadFailure>` |
+| `StreamInfo` | `downloader: String`, `source: Source`, `url: String`, `mime_type: Option<String>`, `extension: Option<String>`, `codec: Option<String>`, `bitrate_kbps: Option<u32>`, `duration_ms: Option<u64>`, `headers: BTreeMap<String, String>` |
+| `Lyrics` | `provider: LyricsProvider`, `sync: SyncLevel`, `plain: String`, `lrc: Option<String>`, `lines: Vec<LyricsLine>`, `instrumental: bool`, `attribution: Option<Attribution>` |
+| `CollectionSummary` | `completed: usize`, `failed: usize`, `results: Vec<CollectionJob>` |
 
 ## Public Methods on `Tracksy`
 
@@ -120,15 +216,6 @@ let client = Tracksy::from_config(config)?;
 | **Lyrics** | `lyrics(&query, providers)`, `try_lyrics(&query, providers)`, `lyrics_for_track(&item, providers)` |
 | **Streaming and Downloading** | `stream(&item, &opts)`, `stream_source(&source, &opts)`, `register_downloader(cfg)`, `register_download_provider(provider)`, `downloaders()`, `download_candidates(&item, &opts)`, `download(&item, &opts)`, `download_source(&source, &opts)`, `download_collection(items, collection, &opts)`, `download_resolved(&resolved, &opts)`, `run(&req)` |
 
----
-
 ## Spicy Lyrics
 
 Set `config.lyrics.providers = Some(vec![LyricsProvider::SpicyLyrics])` and `config.lyrics.spicy_lyrics = Some(SpicyLyricsConfig { secret_key })` before calling `Tracksy::from_config(config)`. Use `client.try_lyrics(&query, None).await?` to surface provider errors. Follow the [display and attribution requirements](lyrics.md#spicy-lyrics-opt-in).
-
-## Running Examples and Tests
-
-```sh
-cargo run --example search -- "Daft Punk One More Time"
-cargo test
-```

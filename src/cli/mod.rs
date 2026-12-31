@@ -4,6 +4,7 @@ mod deps;
 mod progress;
 mod settings;
 mod ui;
+mod update;
 
 use args::{Args, Mode};
 use clap::Parser;
@@ -39,9 +40,16 @@ fn track_label(track: &tracksy::Item) -> String {
 
 pub async fn run() -> Result<ExitCode> {
     let args = Args::parse();
-    if let Some(args::Command::Config { action }) = &args.command {
-        settings::run(action, args.config.as_deref())?;
-        return Ok(ExitCode::SUCCESS);
+    match &args.command {
+        Some(args::Command::Config { action }) => {
+            settings::run(action, args.config.as_deref())?;
+            return Ok(ExitCode::SUCCESS);
+        }
+        Some(args::Command::Update { check, force }) => {
+            update::run(*check, *force).await?;
+            return Ok(ExitCode::SUCCESS);
+        }
+        None => {}
     }
     let ui = ui::Ui::new(&args.display);
     let start = Instant::now();

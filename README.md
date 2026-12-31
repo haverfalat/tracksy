@@ -40,9 +40,10 @@ tracksy "The Weeknd Blinding Lights"                                      # Down
 tracksy "The Weeknd Blinding Lights" --lyrics-only                        # Print synced LRC lyrics only
 tracksy "https://open.spotify.com/album/3dzwayfKJFk9mNM63fA3HO" --dry-run # Preview album paths and sources
 tracksy "Daft Punk" --type artist --format flac --lrc                     # Download discography + .lrc sidecars
+tracksy update                                                            # Self-update CLI binary from GitHub Releases
 ```
 
-Full flags, `tracksy config`, and naming templates: **[CLI Guide](docs/cli.md)**
+Full flags, `tracksy config`, `tracksy update`, and naming templates: **[CLI Guide](docs/cli.md)**
 
 ---
 

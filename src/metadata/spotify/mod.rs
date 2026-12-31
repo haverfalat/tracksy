@@ -287,19 +287,24 @@ impl Spotify {
             .await?
             .text()
             .await?;
-        for chunk in bundle::chunk_files(&pack_js) {
-            let Ok(response) = http
-                .get(format!("{base}/{chunk}"))
-                .header(reqwest::header::USER_AGENT, USER_AGENT)
-                .send()
-                .await
-            else {
-                continue;
-            };
-            let Ok(text) = response.text().await else {
-                continue;
-            };
-            if let Some(hash) = bundle::operation_hash(&text, operation) {
+        use futures::{StreamExt, stream};
+        let chunks = bundle::chunk_files(&pack_js);
+        let mut fetches = stream::iter(chunks.into_iter().map(|chunk| {
+            let url = format!("{base}/{chunk}");
+            async move {
+                let response = http
+                    .get(url)
+                    .header(reqwest::header::USER_AGENT, USER_AGENT)
+                    .send()
+                    .await
+                    .ok()?;
+                let text = response.text().await.ok()?;
+                bundle::operation_hash(&text, operation)
+            }
+        }))
+        .buffer_unordered(8);
+        while let Some(found) = fetches.next().await {
+            if let Some(hash) = found {
                 self.state
                     .lock()
                     .await

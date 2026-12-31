@@ -46,6 +46,8 @@ impl Tracksy {
             cover_cache: Default::default(),
             http: reqwest::Client::builder()
                 .user_agent("tracksy/0.1")
+                .tcp_nodelay(true)
+                .pool_max_idle_per_host(16)
                 .timeout(Duration::from_secs(8))
                 .build()?,
         })

@@ -38,54 +38,24 @@ impl Tracksy {
     ) -> Result<Item, Error> {
         let identities = track.sources.clone();
         let deadline = Instant::now() + self.search_timeout;
-        if let Some(isrc) = track
+        let isrc = track
             .isrc
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_alphanumeric()))
-            .map(str::to_owned)
-        {
-            let want_mb = providers.contains(&crate::SourcePlatform::Musicbrainz)
-                && (track.release_date.is_none()
-                    || track.album.is_none()
-                    || track.artwork_url.is_none()
-                    || track.sources.len() <= 1);
-            let want_deezer = providers.contains(&crate::SourcePlatform::Deezer)
-                && !track
-                    .sources
-                    .iter()
-                    .any(|s| s.provider == crate::SourcePlatform::Deezer);
-            let budget = deadline.saturating_duration_since(Instant::now());
-            let (mb_item, dz_item) = tokio::join!(
-                async {
-                    if !want_mb || budget.is_zero() {
-                        return None;
-                    }
-                    tokio::time::timeout(budget, self.musicbrainz.lookup_isrc(&self.http, &isrc))
-                        .await
-                        .ok()?
-                        .ok()?
-                },
-                async {
-                    if !want_deezer || budget.is_zero() {
-                        return None;
-                    }
-                    tokio::time::timeout(
-                        budget,
-                        crate::metadata::deezer::lookup_isrc(&self.http, &isrc),
-                    )
-                    .await
-                    .ok()?
-                    .ok()?
-                },
-            );
-            if let Some(item) = dz_item {
-                crate::dedup::merge_metadata(&mut track, item);
-            }
-            if let Some(item) = mb_item {
-                crate::dedup::merge_metadata(&mut track, item);
-            }
-        }
+            .map(str::to_owned);
+        let want_mb = isrc.is_some()
+            && providers.contains(&crate::SourcePlatform::Musicbrainz)
+            && (track.release_date.is_none()
+                || track.album.is_none()
+                || track.artwork_url.is_none()
+                || track.sources.len() <= 1);
+        let want_deezer = isrc.is_some()
+            && providers.contains(&crate::SourcePlatform::Deezer)
+            && !track
+                .sources
+                .iter()
+                .any(|s| s.provider == crate::SourcePlatform::Deezer);
         let mut queries: Vec<_> = track
             .artists
             .iter()
@@ -94,7 +64,70 @@ impl Tracksy {
         queries.push(track.title.clone());
         let mut lookup_errors = Vec::new();
         let mut attempted = std::collections::HashSet::new();
+        let first_query = queries.first().cloned();
+        if let Some(first) = first_query {
+            attempted.insert(first.clone());
+            let budget = deadline.saturating_duration_since(Instant::now());
+            if !budget.is_zero() {
+                let isrc_ref = isrc.as_deref();
+                let (mb_item, dz_item, search_res) = tokio::join!(
+                    async {
+                        let code = isrc_ref.filter(|_| want_mb)?;
+                        tokio::time::timeout(budget, self.musicbrainz.lookup_isrc(&self.http, code))
+                            .await
+                            .ok()?
+                            .ok()?
+                    },
+                    async {
+                        let code = isrc_ref.filter(|_| want_deezer)?;
+                        tokio::time::timeout(
+                            budget,
+                            crate::metadata::deezer::lookup_isrc(&self.http, code),
+                        )
+                        .await
+                        .ok()?
+                        .ok()?
+                    },
+                    self.search_with_budget(&first, Kind::Track, 10, country, providers, budget),
+                );
+                if let Some(item) = dz_item {
+                    crate::dedup::merge_metadata(&mut track, item);
+                }
+                if let Some(item) = mb_item {
+                    crate::dedup::merge_metadata(&mut track, item);
+                }
+                let result = search_res?;
+                for failure in result.failures {
+                    if !lookup_errors
+                        .iter()
+                        .any(|f: &crate::ProviderFailure| f.provider == failure.provider)
+                    {
+                        lookup_errors.push(failure);
+                    }
+                }
+                for item in result.items {
+                    if !item
+                        .sources
+                        .iter()
+                        .any(|source| identities.contains(source))
+                        && !crate::dedup::same_recording_loose(&track, &item)
+                    {
+                        continue;
+                    }
+                    crate::dedup::merge_metadata(&mut track, item);
+                }
+            }
+        }
+        let usable = match options {
+            Some(options) => self
+                .download_candidates(&track, options)
+                .is_ok_and(|routes| routes.len() >= if options.fallback { 2 } else { 1 }),
+            None => track.sources.len() > identities.len(),
+        };
         for query in queries {
+            if usable {
+                break;
+            }
             if !attempted.insert(query.clone()) {
                 continue;
             }

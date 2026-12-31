@@ -22,6 +22,16 @@ tracksy "https://musicbrainz.org/release/MBID" --dry-run --verbose  # preview ou
 
 ---
 
+## Self-Update (`tracksy update`)
+
+```sh
+tracksy update          # download and install the latest GitHub Release binary
+tracksy update --check  # check whether a newer release is available without installing
+tracksy update --force  # reinstall the latest release even if already up to date
+```
+
+---
+
 ## Persistent Settings (`tracksy config`)
 
 ```sh

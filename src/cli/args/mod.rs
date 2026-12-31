@@ -15,6 +15,15 @@ pub enum Command {
         #[command(subcommand)]
         action: ConfigAction,
     },
+    /// Update tracksy to the latest GitHub Release
+    Update {
+        /// Check for updates without installing
+        #[arg(long)]
+        check: bool,
+        /// Reinstall the latest release even if already up to date
+        #[arg(long)]
+        force: bool,
+    },
 }
 
 #[derive(clap::Subcommand)]
