@@ -1,10 +1,12 @@
 use crate::{Item, Tracksy};
 use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::id3::v2::{Frame, Id3v2Tag, UnsynchronizedTextFrame};
 use lofty::picture::{Picture, PictureType};
 use lofty::prelude::Accessor;
 use lofty::probe::Probe;
-use lofty::tag::{ItemKey, Tag};
+use lofty::tag::{ItemKey, ItemValue, Tag, TagExt, TagItem, TagType};
+use lofty::TextEncoding;
 use std::io::Cursor;
 use std::path::Path;
 
@@ -89,19 +91,77 @@ pub async fn write(
         if let Some(number) = number.and_then(|n| u32::try_from(n).ok()) {
             tag.set_track(number);
         }
-        if let Some(lyrics) = lyrics {
-            tag.insert_text(ItemKey::Lyrics, lyrics);
-        }
         if let Some(image) = image
             && let Ok(mut picture) = Picture::from_reader(&mut Cursor::new(image))
         {
             picture.set_pic_type(PictureType::CoverFront);
             tag.push_picture(picture);
         }
-        tagged
-            .save_to_path(&path, WriteOptions::default())
-            .map_err(|e| e.to_string())
+        if tag.tag_type() == TagType::Id3v2 {
+            let mut id3: Id3v2Tag = tag.clone().into();
+            if let Some(lyrics) = lyrics {
+                id3.insert(Frame::UnsynchronizedText(UnsynchronizedTextFrame::new(
+                    TextEncoding::UTF8,
+                    *b"XXX",
+                    String::new(),
+                    lyrics,
+                )));
+            }
+            id3.save_to_path(&path, WriteOptions::default())
+                .map_err(|e| e.to_string())
+        } else {
+            if let Some(lyrics) = lyrics {
+                tag.insert(TagItem::new(ItemKey::Lyrics, ItemValue::Text(lyrics)));
+            }
+            tagged
+                .save_to_path(&path, WriteOptions::default())
+                .map_err(|e| e.to_string())
+        }
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lofty::file::FileType;
+
+    #[test]
+    fn embeds_uslt_lyrics_in_id3v2_mp3() {
+        let dir = tempfile::tempdir().unwrap();
+        let mp3 = dir.path().join("test.mp3");
+        // Two minimal valid MPEG1 Layer 3 frames (128 kbps, 44.1 kHz, 417 bytes each).
+        let mut frame = vec![0u8; 417];
+        frame[0] = 0xFF;
+        frame[1] = 0xFB;
+        frame[2] = 0x90;
+        frame[3] = 0x00;
+        let mut mp3_bytes = frame.clone();
+        mp3_bytes.extend_from_slice(&frame);
+        std::fs::write(&mp3, &mp3_bytes).unwrap();
+
+        let mut tagged = Probe::open(&mp3).unwrap().read().unwrap();
+        assert_eq!(tagged.file_type(), FileType::Mpeg);
+        let tag_type = tagged.primary_tag_type();
+        tagged.insert_tag(Tag::new(tag_type));
+        let tag = tagged.primary_tag_mut().unwrap();
+        tag.set_title("Blinding Lights".into());
+        let mut id3: Id3v2Tag = tag.clone().into();
+        id3.insert(Frame::UnsynchronizedText(UnsynchronizedTextFrame::new(
+            TextEncoding::UTF8,
+            *b"XXX",
+            String::new(),
+            "[00:27.39] I been tryna call",
+        )));
+        id3.save_to_path(&mp3, WriteOptions::default()).unwrap();
+
+        let raw = std::fs::read(&mp3).unwrap();
+        let lyric = b"[00:27.39] I been tryna call";
+        assert!(raw.windows(4).any(|w| w == b"USLT"));
+        assert!(raw.windows(lyric.len()).any(|w| w == lyric));
+        let reread = Probe::open(&mp3).unwrap().read().unwrap();
+        let reread_tag = reread.primary_tag().unwrap();
+        assert_eq!(reread_tag.title().as_deref(), Some("Blinding Lights"));
+    }
 }
