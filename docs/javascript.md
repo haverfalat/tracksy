@@ -16,7 +16,7 @@ Requires Node.js 22+. For audio downloads, `yt-dlp` and `ffmpeg` must be on `PAT
 
 ## Configuration
 
-Every field in `ClientConfig` is optional. `new Tracksy()` works out of the box with all 6 metadata providers, all 6 no-auth lyrics providers, MP3 320 kbps, best quality, and automatic lyrics embedding.
+Every field in `ClientConfig` is optional. `new Tracksy()` enables everything out of the box: all 6 metadata providers, all 6 no-auth lyrics providers, `yt-dlp` and `lucida` downloaders, cross-platform enrichment, MP3 320 kbps at best quality, fallback retries, and automatic lyrics embedding. Pass options only when you want to disable or customize something.
 
 ```js
 import { Tracksy } from "tracksy";

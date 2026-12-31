@@ -18,10 +18,14 @@ pub struct Tracksy {
 }
 
 impl Tracksy {
+    /// Create a client with all default providers, downloaders (`yt-dlp`, `lucida`),
+    /// enrichment, fallback retries, and no-auth lyrics enabled.
+    /// Equivalent to `Tracksy::from_config(ClientConfig::default())`.
     pub fn new() -> Result<Self, Error> {
-        Self::with_timeout(Duration::from_secs(8))
+        Self::from_config(crate::ClientConfig::default())
     }
 
+    /// Low-level constructor with no default downloaders registered.
     /// Set the maximum wait for each provider, including anonymous setup.
     /// A timed-out provider is reported in SearchResult::failures.
     pub fn with_timeout(search_timeout: Duration) -> Result<Self, Error> {

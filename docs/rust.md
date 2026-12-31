@@ -17,40 +17,17 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 
 ## Quick Example
 
+`Tracksy::new()` enables everything by default (the same as `Tracksy::from_config(ClientConfig::default())`): all 6 metadata providers, all 6 no-auth lyrics providers, `yt-dlp` and `lucida` downloaders, cross-platform enrichment, MP3 320 kbps at best quality, fallback retries, and automatic lyrics embedding. Override `ClientConfig` only when you want to disable or customize something.
+
 ```rust
-use tracksy::config::ClientConfig;
-use tracksy::downloaders::{AudioFormat, AudioQuality, DownloadOptions};
-use tracksy::lyrics::{LyricsConfig, LyricsQuery};
-use tracksy::{SourcePlatform, Tracksy};
+use tracksy::lyrics::LyricsQuery;
+use tracksy::Tracksy;
 
 #[tokio::main]
 async fn main() -> Result<(), tracksy::Error> {
-    let config = ClientConfig {
-        providers: Some(vec![
-            SourcePlatform::Deezer,
-            SourcePlatform::Spotify,
-            SourcePlatform::Musicbrainz,
-            SourcePlatform::Soundcloud,
-        ]),
-        sources: Some(vec![SourcePlatform::Soundcloud, SourcePlatform::YoutubeMusic]),
-        country: "US".into(),
-        download: DownloadOptions {
-            directory: "./music".into(),
-            format: AudioFormat::Mp3,
-            quality: AudioQuality::Best,
-            ..Default::default()
-        },
-        lyrics: LyricsConfig {
-            embed: true,
-            save_lrc: true,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
+    let client = Tracksy::new()?;
 
-    let client = Tracksy::from_config(config)?;
-
-    // 1. Search across providers (auto-deduplicated)
+    // 1. Search across all providers (auto-deduplicated)
     let results = client
         .search(
             "Daft Punk One More Time",
@@ -61,9 +38,11 @@ async fn main() -> Result<(), tracksy::Error> {
         )
         .await?;
 
-    // 2. Fetch synced lyrics from a resolved track
+    // 2. Get a playable stream URL or fetch synced lyrics from a resolved track
     if let Some(track) = results.items.first() {
+        let stream = client.stream(track, &client.config().download).await?;
         let lyrics = client.lyrics_for_track(track, None).await;
+        println!("{:?}", stream.stream.map(|s| (s.url, s.mime_type)));
         println!("{:?}", lyrics.map(|l| (l.provider, l.sync)));
     }
 
@@ -85,6 +64,40 @@ async fn main() -> Result<(), tracksy::Error> {
 }
 ```
 
+### Custom Configuration
+
+Only pass the fields you want to override; `..Default::default()` keeps everything else enabled.
+
+```rust
+use tracksy::config::ClientConfig;
+use tracksy::downloaders::{AudioFormat, AudioQuality, DownloadOptions};
+use tracksy::lyrics::LyricsConfig;
+use tracksy::{SourcePlatform, Tracksy};
+
+let config = ClientConfig {
+    providers: Some(vec![
+        SourcePlatform::Deezer,
+        SourcePlatform::Spotify,
+        SourcePlatform::Musicbrainz,
+        SourcePlatform::Soundcloud,
+    ]),
+    sources: Some(vec![SourcePlatform::Soundcloud, SourcePlatform::YoutubeMusic]),
+    download: DownloadOptions {
+        directory: "./music".into(),
+        format: AudioFormat::Flac,
+        quality: AudioQuality::Best,
+        ..Default::default()
+    },
+    lyrics: LyricsConfig {
+        save_lrc: true,
+        ..Default::default()
+    },
+    ..Default::default()
+};
+
+let client = Tracksy::from_config(config)?;
+```
+
 ---
 
 ## Module Overview
@@ -102,7 +115,7 @@ async fn main() -> Result<(), tracksy::Error> {
 
 | Group | Methods |
 | --- | --- |
-| **Construction** | `Tracksy::new()`, `Tracksy::with_timeout(dur)`, `Tracksy::from_config(config)`, `config()`, `info()` |
+| **Construction** | `Tracksy::new()` (all defaults enabled), `Tracksy::from_config(config)`, `Tracksy::with_timeout(dur)` (low-level, no default downloaders), `config()`, `info()` |
 | **Search and Metadata** | `search(...)`, `resolve_query(&req)`, `resolve_artist(name, max)`, `resolve_artist_with_providers(name, max, providers)`, `resolve_link(url, max)`, `enrich_track(item, country)`, `enrich_track_with_providers(item, country, providers)` |
 | **Lyrics** | `lyrics(&query, providers)`, `try_lyrics(&query, providers)`, `lyrics_for_track(&item, providers)` |
 | **Streaming and Downloading** | `stream(&item, &opts)`, `stream_source(&source, &opts)`, `register_downloader(cfg)`, `register_download_provider(provider)`, `downloaders()`, `download_candidates(&item, &opts)`, `download(&item, &opts)`, `download_source(&source, &opts)`, `download_collection(items, collection, &opts)`, `download_resolved(&resolved, &opts)`, `run(&req)` |
