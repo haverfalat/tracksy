@@ -1,7 +1,43 @@
-use crate::Source;
 use crate::downloaders::{AudioFormat, AudioQuality, DownloadOptions, YtDlpConfig};
+use crate::{Source, SourcePlatform};
 use std::path::Path;
+use std::sync::OnceLock;
 use tokio::process::Command;
+
+fn detect_js_runtime() -> Option<&'static str> {
+    static RUNTIME: OnceLock<Option<&'static str>> = OnceLock::new();
+    *RUNTIME.get_or_init(|| {
+        let path_var = std::env::var_os("PATH")?;
+        for runtime in ["deno", "node", "bun"] {
+            let names: &[&str] = if cfg!(windows) {
+                match runtime {
+                    "deno" => &["deno.exe", "deno.cmd"],
+                    "node" => &["node.exe", "node.cmd"],
+                    "bun" => &["bun.exe", "bun.cmd"],
+                    _ => &[],
+                }
+            } else {
+                &[runtime]
+            };
+            for dir in std::env::split_paths(&path_var) {
+                if names.iter().any(|name| dir.join(name).is_file()) {
+                    return Some(runtime);
+                }
+            }
+        }
+        None
+    })
+}
+
+fn apply_youtube_ejs(command: &mut Command, source: &Source) {
+    if source.provider != SourcePlatform::YoutubeMusic {
+        return;
+    }
+    if let Some(runtime) = detect_js_runtime() {
+        command
+            .args(["--js-runtimes", runtime, "--remote-components", "ejs:github"]);
+    }
+}
 
 pub(super) fn build(
     config: &YtDlpConfig,
@@ -10,6 +46,7 @@ pub(super) fn build(
     staging: &Path,
 ) -> Command {
     let mut command = base(config, options);
+    apply_youtube_ejs(&mut command, source);
     command
         .args([
             "--progress",
@@ -24,9 +61,19 @@ pub(super) fn build(
         .arg("--audio-format")
         .arg(options.format.argument())
         .arg("--retries")
-        .arg(config.retries.to_string())
-        .arg("--concurrent-fragments")
-        .arg("4");
+        .arg(config.retries.max(5).to_string())
+        .args([
+            "--fragment-retries",
+            "10",
+            "--file-access-retries",
+            "5",
+            "--retry-sleep",
+            "http:exp=1:10",
+            "--retry-sleep",
+            "fragment:exp=1:10",
+            "--concurrent-fragments",
+            "4",
+        ]);
     command
         .arg("--progress-template")
         .arg("download:tracksy-progress:%(progress)j");
@@ -92,6 +139,7 @@ pub(super) fn probe(config: &YtDlpConfig, source: &Source, options: &DownloadOpt
 
 pub(super) fn stream(config: &YtDlpConfig, source: &Source, options: &DownloadOptions) -> Command {
     let mut command = base(config, options);
+    apply_youtube_ejs(&mut command, source);
     command.args([
         "--simulate",
         "--no-warnings",

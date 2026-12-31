@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "tracksy"
-version = "0.1.10"
+version = "0.1.11"
 description = "All-in-one music downloader, metadata engine, and synced lyrics toolkit for CLI, Python, Node.js, and Rust."
 readme = "../../README.md"
 license = { text = "MIT" }

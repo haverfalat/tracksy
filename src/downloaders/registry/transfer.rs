@@ -18,18 +18,26 @@ fn retry_transfer(error: &DownloadError) -> bool {
         return false;
     };
     let line = line.to_ascii_lowercase();
-    line.contains("unable to download video data:")
-        && [
-            "http error 403:",
-            "http error 500:",
-            "http error 502:",
-            "http error 503:",
-            "http error 504:",
-            "timed out",
-            "connection reset",
-        ]
-        .iter()
-        .any(|pattern| line.contains(pattern))
+    let transient = [
+        "http error 403:",
+        "http error 429:",
+        "http error 500:",
+        "http error 502:",
+        "http error 503:",
+        "http error 504:",
+        "timed out",
+        "connection reset",
+        "broken pipe",
+        "unexpected eof",
+        "did not get any data blocks",
+        "giving up after",
+    ]
+    .iter()
+    .any(|pattern| line.contains(pattern));
+    let is_transfer = line.contains("unable to download video data:")
+        || line.contains("fragment")
+        || line.contains("did not get any data blocks");
+    transient && is_transfer
 }
 
 impl Registry {

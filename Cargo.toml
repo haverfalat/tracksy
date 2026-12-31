@@ -1,6 +1,6 @@
 [package]
 name = "tracksy"
-version = "0.1.10"
+version = "0.1.11"
 edition = "2024"
 description = "All-in-one music downloader, metadata engine, and synced lyrics toolkit for CLI, Python, Node.js, and Rust."
 license = "MIT"
