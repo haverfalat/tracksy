@@ -54,7 +54,7 @@ impl YtDlp {
                 qualities: vec![AudioQuality::Best, AudioQuality::Worst],
             },
             config,
-            youtube_slots: tokio::sync::Semaphore::new(2),
+            youtube_slots: tokio::sync::Semaphore::new(4),
         })
     }
 }
